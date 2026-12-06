@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HamHamPangPang — Передвижной пост в Городе</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Cormorant+Garamond:wght@700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0b09;--steel:#272c30;--steel-dark:#171a1d;--wood:#3d2518;--wood-warm:#543321;--brass:#c9923e;--amber:#ff9d2e;--amber-dim:#9e5c14;--crt:#4af626;--cream:#ebe0c9;--crimson:#b8251e}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;margin:0;padding:0}
+body{background:var(--bg);color:var(--cream);font-family:'Share Tech Mono',monospace;width:100vw;height:100vh;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center}
+#screen-wrapper{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#211914 0%,#090807 100%)}
+#booth-stage{position:relative;width:1600px;height:900px;flex-shrink:0;transform-origin:center center;background:#1e1b18;overflow:hidden;box-shadow:0 0 60px rgba(0,0,0,.95)}
+#booth-bg-canvas{position:absolute;inset:0;z-index:1;pointer-events:none}
+#booth-lighting-overlay{position:absolute;inset:0;background:rgba(6,5,4,.24);opacity:0;pointer-events:none;z-index:150;transition:opacity .25s;clip-path:polygon(0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,510px 184px,510px 518px,1090px 518px,1090px 184px,510px 184px)}
+
+body.lights-off #booth-lighting-overlay{opacity:1}
+body.lights-off.shutters-closed #booth-lighting-overlay{clip-path:none}
+@keyframes alarmBtnPulse{from{box-shadow:inset 0 0 8px rgba(255,59,48,.4),0 0 8px rgba(255,59,48,.5);filter:brightness(.95)}to{box-shadow:inset 0 0 16px rgba(255,100,90,.85),0 0 24px rgba(255,59,48,1);filter:brightness(1.35)}}
+@keyframes tickerMarquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-50%,0,0)}}
+@keyframes recBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.wall-module-zone{box-sizing:content-box;position:absolute;background:transparent;border:1.5px solid transparent;z-index:6;transition:border-color .2s,box-shadow .2s,background-color .2s}
+#left-module-zone{left:16px;top:22px;width:456px;height:840px}
+#right-module-zone{left:1128px;top:22px;width:456px;height:840px}
+.counter-sub-zone{z-index:11;pointer-events:auto}
+#under-counter-zone{left:26px;top:192px;width:600px;height:96px}
+.wall-module-zone::before{content:attr(data-zone-title);position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font:700 10.5px 'Chakra Petch',sans-serif;letter-spacing:1.5px;color:transparent;white-space:nowrap;pointer-events:none;transition:color .2s}
+body.module-edit-mode .wall-module-zone{border:1.5px dashed var(--amber);background-color:rgba(20,16,13,.82);background-image:linear-gradient(to right,rgba(255,157,46,.16) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,157,46,.16) 1px,transparent 1px);background-size:24px 24px;box-shadow:inset 0 0 22px rgba(255,157,46,.2)}
+body.module-edit-mode .wall-module-zone::before{color:rgba(255,184,92,.9)}
+.booth-module{position:absolute;z-index:7;transition:left .16s cubic-bezier(.2,.9,.3,1.15),top .16s cubic-bezier(.2,.9,.3,1.15),border-color .15s,box-shadow .15s}
+.module-rot-inner{position:absolute;left:50%;top:50%;transform-origin:center center}
+body.module-edit-mode .booth-module{cursor:grab!important;outline:1.5px solid var(--amber);box-shadow:0 0 16px rgba(255,157,46,.45)!important}
+body.module-edit-mode .booth-module .stage-prop,body.module-edit-mode .booth-module canvas{pointer-events:none}
+.booth-module.module-grabbed{cursor:grabbing!important;transition:none!important;z-index:9998!important;box-shadow:0 14px 28px rgba(0,0,0,.95),0 0 22px rgba(255,157,46,.7)!important}
+.shelf-module{width:312px;height:168px;background:linear-gradient(180deg,#472b1c 0%,#2b1910 100%);border:2px solid #757f87;border-radius:3px;box-shadow:inset 0 0 0 2px #140c08,0 6px 14px rgba(0,0,0,.9)}
+.cabinet-shelf-zone{box-sizing:content-box;position:absolute;left:9px;top:9px;width:288px;height:144px;background-color:rgba(16,11,8,.88);border:1px solid #966b2d;box-shadow:inset 0 0 16px rgba(0,0,0,.95);z-index:6}
+.showcase-inner{box-sizing:content-box;position:relative;width:216px;height:312px;overflow:hidden;background-color:#162224;background-image:linear-gradient(to right,rgba(201,146,62,.14) 1px,transparent 1px),linear-gradient(to bottom,rgba(201,146,62,.14) 1px,transparent 1px),radial-gradient(circle at 50% 45%,#2b3d3e 0%,#182526 62%,#0c1314 100%);background-size:24px 24px,24px 24px,100% 100%;border:2px solid #78828a;box-shadow:inset 0 18px 24px -6px rgba(6,8,9,.95),inset 0 -14px 20px -6px rgba(6,8,9,.92),inset 16px 0 22px -6px rgba(6,8,9,.92),inset -16px 0 22px -6px rgba(6,8,9,.92),inset 0 0 0 4px #3b2417,inset 0 0 24px rgba(255,157,46,.16),0 6px 16px rgba(0,0,0,.9);margin:-2px 0 0 -2px}
+.showcase-inner::before{content:"";position:absolute;inset:0;border-style:solid;border-width:12px 10px 12px 10px;border-color:rgba(14,10,8,.72) rgba(24,18,14,.52) rgba(46,32,24,.45) rgba(24,18,14,.52);pointer-events:none;z-index:2}
+body.is-dragging .showcase-inner{background-image:linear-gradient(to right,rgba(74,246,38,.28) 1px,transparent 1px),linear-gradient(to bottom,rgba(74,246,38,.28) 1px,transparent 1px),radial-gradient(circle at 50% 45%,#2b3d3e 0%,#182526 62%,#0c1314 100%)}
+.showcase-inner::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.02) 35%,transparent 60%);pointer-events:none;z-index:40}
+#top-header-assembly{position:absolute;left:481px;top:22px;width:638px;height:144px;z-index:10;display:flex;flex-direction:column;gap:8px}
+#brand-signboard{position:relative;flex:1.35;padding:0 20px;background:linear-gradient(180deg,#4a2819 0%,#2d170e 100%);border:2px solid #757f87;box-shadow:inset 0 0 0 2px #140c08,inset 0 0 0 4px #9e6e2b,0 6px 16px rgba(0,0,0,.9);display:flex;flex-direction:column;align-items:center;justify-content:center}
+#brand-signboard::before,#brand-signboard::after{content:"⚙";position:absolute;top:50%;transform:translateY(-50%);font-size:13px;color:#c9923e}
+#brand-signboard::before{left:12px}
+#brand-signboard::after{right:12px}
+.sign-main{font:700 28px/1 'Cormorant Garamond',serif;color:#ffd082;letter-spacing:2.5px;text-shadow:0 0 12px rgba(255,157,46,.55),0 2px 3px rgba(0,0,0,.95)}
+.sign-sub{font:700 11.5px 'Chakra Petch',sans-serif;color:#c7b8a1;letter-spacing:2.4px;margin-top:5px}
+#news-ticker-strip{flex:.72;background:#0d0b09;border:1.5px solid #636d75;box-shadow:inset 0 2px 10px rgba(0,0,0,.95);display:flex;align-items:center;overflow:hidden;position:relative;padding:0 16px}
+#news-ticker-strip::before,#news-ticker-strip::after{content:"";position:absolute;top:0;bottom:0;width:36px;pointer-events:none;z-index:3}
+#news-ticker-strip::before{left:0;background:linear-gradient(90deg,#0d0b09 0%,#0d0b09 14px,rgba(13,11,9,0) 100%)}
+#news-ticker-strip::after{right:0;background:linear-gradient(270deg,#0d0b09 0%,#0d0b09 14px,rgba(13,11,9,0) 100%)}
+#news-ticker-viewport{position:relative;flex:1;height:100%;display:flex;align-items:center;overflow:hidden;clip-path:inset(0 2px 0 2px)}
+#news-ticker-track{display:inline-flex;align-items:center;width:max-content;will-change:transform;animation:tickerMarquee 26s linear infinite}
+.ticker-segment{white-space:nowrap;font:600 14px/1 'Chakra Petch',sans-serif;letter-spacing:.9px;color:var(--amber);text-shadow:0 0 6px rgba(255,157,46,.35);padding-right:48px}
+#window-frame{position:absolute;left:510px;top:184px;width:580px;height:334px;overflow:hidden;z-index:4;border:3px solid #6b757d;border-radius:4px;box-shadow:inset 0 0 0 3px #1c130d,inset 0 10px 22px rgba(0,0,0,.75);background:#2b3136}
+.city-parallax-layer{position:absolute;top:-14px;left:-20px;width:650px;height:420px;pointer-events:none;will-change:transform}
+#city-sky{z-index:1}#city-towers{z-index:2}#city-street{z-index:3}
+#visitor-rig{position:absolute;bottom:72px;left:175px;transform:translateX(-50%);width:246px;height:256px;z-index:4;pointer-events:none;transition:left 1.65s cubic-bezier(.25,.85,.35,1),opacity .25s ease}
+#visitor-rig.offscreen-right{left:735px;transition:left 1.55s cubic-bezier(.45,.05,.75,.45)}
+#visitor-rig.offscreen-left{left:-145px;transition:none!important}
+#visitor-canvas{width:100%;height:100%;display:block}
+#outdoor-counter-sill{position:absolute;inset:auto 0 0 0;height:96px;background:linear-gradient(180deg,#525a61 0%,#353b40 48%,#1e2226 100%);border-top:3px solid #8c969e;box-shadow:0 -5px 14px rgba(0,0,0,.6);z-index:5}
+#counter-far-surface{position:absolute;left:512px;top:422px;width:576px;height:96px;z-index:8}
+body.shutters-closed #counter-far-surface{pointer-events:none}
+#window-shutters{position:absolute;left:512px;top:186px;width:576px;height:0;background:repeating-linear-gradient(180deg,#282d30 0px,#373e42 12px,#141719 15px,#1e2224 19px);border-bottom:0 solid #9e6e2b;box-shadow:0 10px 20px rgba(0,0,0,.95);z-index:15;overflow:hidden;pointer-events:none;transition:height .38s cubic-bezier(.25,.9,.3,1),border-bottom-width .1s}
+body.shutters-closed #window-shutters{height:330px;border-bottom-width:6px;pointer-events:auto}
+#window-shift-badge{position:absolute;top:186px;left:520px;padding:6px 14px 5px;background:linear-gradient(180deg,#261912 0%,#120d0a 100%);border:1.5px solid #757f87;border-top:none;box-shadow:inset 0 0 0 1px #08090a,0 5px 12px rgba(0,0,0,.9);z-index:20;pointer-events:none;display:flex;align-items:center;gap:8px}
+#window-currency-group{position:absolute;top:186px;right:520px;z-index:20;display:flex;flex-direction:row;align-items:center;gap:18px;pointer-events:none}
+#window-currency-badge,#visitor-wallet-badge{position:relative;top:auto;left:auto;right:auto;padding:6px 14px 5px;background:linear-gradient(180deg,#261912 0%,#120d0a 100%);border:1.5px solid #757f87;border-top:none;box-shadow:inset 0 0 0 1px #08090a,0 5px 12px rgba(0,0,0,.9);display:flex;align-items:center;gap:8px;pointer-events:auto}
+#visitor-wallet-badge{display:none}
+
+#window-shift-badge::before,#window-shift-badge::after,#window-currency-badge::before,#window-currency-badge::after,#visitor-wallet-badge::before,#visitor-wallet-badge::after{content:"";position:absolute;top:0;width:6px;height:100%;background:repeating-linear-gradient(-45deg,#c9923e 0px,#c9923e 4px,#1c1613 4px,#1c1613 8px);border-bottom:1.5px solid #4a5258}
+#window-shift-badge::before,#window-currency-badge::before,#visitor-wallet-badge::before{left:-6px;border-left:1px solid #4a5258}
+#window-shift-badge::after,#window-currency-badge::after,#visitor-wallet-badge::after{right:-6px;border-right:1px solid #4a5258}
+.shift-val{font:700 14px/1.1 'Chakra Petch',sans-serif;color:#ffb44c;text-shadow:0 0 8px rgba(255,157,46,.45);letter-spacing:.9px}
+.client-wallet-lbl{font:700 12px/1.1 'Chakra Petch',sans-serif;color:#c7b8a1;letter-spacing:.8px}
+.client-wallet-val{font:700 15px/1.1 'Share Tech Mono',monospace;color:#ffb44c;text-shadow:0 0 8px rgba(255,157,46,.55);letter-spacing:.8px}
+.ahn-val{font:700 15px/1.1 'Share Tech Mono',monospace;color:var(--crt);text-shadow:0 0 8px rgba(74,246,38,.55);letter-spacing:.8px}
+#guest-bubble{position:absolute;bottom:104px;right:12px;width:306px;background:linear-gradient(180deg,rgba(36,23,16,.97) 0%,rgba(16,19,22,.97) 100%);border:1.5px solid #88939c;border-left:4px solid var(--amber);border-radius:4px;box-shadow:0 8px 22px rgba(0,0,0,.9);padding:10px 14px;z-index:6;pointer-events:none;transition:opacity .25s}
+#guest-bubble.hidden{opacity:0;pointer-events:none!important}
+.guest-name{font:700 17px/1.2 'Chakra Petch',sans-serif;color:#ffb44c;letter-spacing:.6px;margin-bottom:4px;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+.guest-line{font:400 14.5px/1.38 'Chakra Petch',sans-serif;color:#f5ebd6}
+#guest-choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#guest-choices:empty{display:none}
+.guest-choice-btn{flex:1 1 auto;padding:5px 10px;background:linear-gradient(180deg,#472b1c 0%,#29180f 100%);border:1.5px solid #c9923e;border-radius:3px;color:#ffd591;font:700 11.5px 'Chakra Petch',sans-serif;cursor:pointer;transition:filter .15s,transform .1s}
+.guest-choice-btn:hover{filter:brightness(1.18)}
+.guest-choice-btn:active{transform:translateY(1px)}
+.guest-choice-btn.is-next{background:linear-gradient(180deg,#593622 0%,#331e13 100%);border-color:#ffb44c;color:#fff0d4}
+#window-side-panel{position:absolute;left:496px;top:536px;width:608px;height:42px;background:linear-gradient(180deg,#2e221b 0%,#1a1512 100%);border:2px solid #6b757d;box-shadow:inset 0 0 0 1px #0d0f10,0 5px 14px rgba(0,0,0,.9);z-index:9;padding:5px 8px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+.side-ctrl-btn{flex:1;height:100%;border-radius:3px;background:linear-gradient(180deg,#33393e 0%,#1e2225 100%);border:1.5px solid #596269;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 2px 5px rgba(0,0,0,.85);color:var(--cream);display:flex;flex-direction:row;align-items:center;justify-content:center;gap:7px;cursor:pointer;padding:0 8px;transition:filter .15s,border-color .15s,background .15s,transform .1s}
+.side-ctrl-btn:hover{filter:brightness(1.18)}
+.side-ctrl-btn:active{transform:translateY(1px)}
+.ctrl-led{width:6px;height:16px;border-radius:2px;background:#272c30;border:1px solid #0e1012;transition:background .2s,box-shadow .2s}
+.ctrl-ico{font-size:14px;line-height:1;color:#c7b8a1}
+.ctrl-lbl{font:700 11px/1 'Chakra Petch',sans-serif;letter-spacing:.9px;text-align:center;color:#dce2e6}
+.side-ctrl-btn.active{border-color:var(--brass);background:linear-gradient(180deg,#4d3320 0%,#2b1c11 100%)}
+.side-ctrl-btn.active .ctrl-lbl{color:#ffd591}
+.side-ctrl-btn.active .ctrl-led{background:var(--crt);box-shadow:0 0 8px rgba(74,246,38,.9)}
+#dictaphone-unit.playing .ctrl-led{background:#ff3b30;box-shadow:0 0 8px #ff3b30;animation:recBlink .9s infinite}
+#btn-alarm.active{border-color:#ff5247;background:linear-gradient(180deg,#8c1d16 0%,#4f0e0a 100%);animation:alarmBtnPulse .75s infinite alternate ease-in-out}
+#btn-alarm.active .ctrl-lbl{color:#ffe0de;text-shadow:0 0 8px rgba(255,90,80,.9)}
+#btn-alarm.active .ctrl-led{background:#ff3b30;box-shadow:0 0 12px rgba(255,59,48,1)}
+#counter-assembly{position:absolute;left:474px;top:584px;width:652px;height:316px;z-index:8;pointer-events:none}
+#counter-mesh-canvas{position:absolute;inset:0;display:block}
+#counter-near-surface{position:absolute;left:26px;top:0;width:600px;height:144px;z-index:10;pointer-events:auto}
+#serve-lever-wrap{position:absolute;left:32px;top:151px;width:588px;height:22px;z-index:12;display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:auto}
+#serve-lever-wrap button{height:22px;line-height:18px;padding:0 7px;border-radius:3px;font-family:'Chakra Petch',sans-serif;font-weight:700;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 3px rgba(0,0,0,.9);cursor:pointer;transition:filter .15s,background .15s,border-color .15s,transform .1s}
+#serve-lever-wrap button:hover{filter:brightness(1.16)}
+#serve-lever-wrap button:active{transform:translateY(1px)}
+#serve-order-btn{flex:1;background:linear-gradient(180deg,#286b24 0%,#174214 100%);border:1.5px solid #c9923e;color:#e4ffe3;font-size:10px;letter-spacing:.5px}
+#btn-take-all{flex:.95;background:linear-gradient(180deg,#234c63 0%,#142d3b 100%);border:1.5px solid #6b9cb8;color:#dcf3ff;font-size:10px;letter-spacing:.5px}
+#btn-dismiss{flex:.95;background:linear-gradient(180deg,#33393e 0%,#1e2225 100%);border:1.5px solid #596269;color:#dce2e6;font-size:10px;letter-spacing:.5px}
+#module-mode-btn{flex:.95;background:linear-gradient(180deg,#472b1c 0%,#29180f 100%);border:1.5px solid #757f87;color:#e0d0b8;font-size:10px;letter-spacing:.5px}
+#module-mode-btn.active{background:linear-gradient(180deg,#b56816 0%,#73400a 100%);border-color:#ffbe6b;color:#fff7eb;box-shadow:0 0 10px rgba(255,157,46,.6)}
+.grid-drop-zone{background-image:linear-gradient(to right,rgba(201,146,62,.11) 1px,transparent 1px),linear-gradient(to bottom,rgba(201,146,62,.11) 1px,transparent 1px);background-size:24px 24px}
+body.is-dragging .grid-drop-zone{background-image:linear-gradient(to right,rgba(74,246,38,.24) 1px,transparent 1px),linear-gradient(to bottom,rgba(74,246,38,.24) 1px,transparent 1px)}
+.stage-prop{position:absolute;cursor:grab;filter:drop-shadow(2px 5px 5px rgba(0,0,0,.9));touch-action:none;z-index:30;transition:left .15s cubic-bezier(.2,.9,.3,1.15),top .15s cubic-bezier(.2,.9,.3,1.15)}
+.stage-prop canvas{position:absolute;left:50%;top:50%;display:block;transform-origin:center center}
+.stage-prop.grabbed{cursor:grabbing;transition:none!important;filter:drop-shadow(6px 12px 12px rgba(0,0,0,.95));z-index:9999!important}
+body.module-edit-mode .stage-prop[data-packed-module]{outline:1.5px dashed var(--amber);box-shadow:0 0 12px rgba(255,157,46,.5)}
+.cell-ghost,.module-ghost{position:absolute;pointer-events:none;border:1.5px solid var(--crt);background:rgba(74,246,38,.16);z-index:20;display:none}
+.module-ghost{border-width:2px;z-index:25}
+.cell-ghost.blocked,.module-ghost.blocked{border-color:#ff3b30;background:rgba(255,59,48,.24)}
+.draggable-popup{position:absolute;background:#1c1714;border:2px solid #757f87;box-shadow:0 14px 32px rgba(0,0,0,.95);display:none;flex-direction:column;z-index:200}
+.draggable-popup.open{display:flex}
+.popup-bar{height:26px;background:#362217;border-bottom:1px solid #9e6e2b;padding:0 8px;display:flex;align-items:center;justify-content:space-between;cursor:move;font:700 11px 'Chakra Petch',sans-serif;letter-spacing:.8px;color:#ebd8be}
+.popup-x{background:#2d3338;border:1px solid #8a959e;color:#fff;font-family:'Chakra Petch',sans-serif;width:18px;height:18px;border-radius:3px;font-size:10px;cursor:pointer}
+.popup-x:hover{background:var(--crimson);border-color:#ff6b63}
+.popup-inner{flex:1;position:relative;background-color:#121517;background-image:linear-gradient(to right,rgba(201,146,62,.14) 1px,transparent 1px),linear-gradient(to bottom,rgba(201,146,62,.14) 1px,transparent 1px);background-size:24px 24px}
+body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,246,38,.25) 1px,transparent 1px),linear-gradient(to bottom,rgba(74,246,38,.25) 1px,transparent 1px)}
+#debug-popup{left:60px;top:60px;width:440px;height:420px;z-index:250}
+.debug-tabs{display:flex;background:#1c1714;border-bottom:1px solid #596269}
+.debug-tab{flex:1;padding:6px;background:transparent;border:none;border-right:1px solid #3d2518;color:#c7b8a1;font:700 11px 'Chakra Petch',sans-serif;cursor:pointer}
+.debug-tab.active{background:#472b1c;color:#ffd591;box-shadow:inset 0 -2px 0 var(--amber)}
+.debug-body{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;background:#121517}
+.debug-item-btn{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#221c18;border:1px solid #596269;border-radius:3px;color:var(--cream);font:600 12px 'Chakra Petch',sans-serif;cursor:pointer;text-align:left}
+.debug-item-btn:hover{border-color:var(--amber);background:#332319}
+.debug-item-key{color:#9e8d78;font:400 11px 'Share Tech Mono',monospace}
+#dictaphone-popup{left:540px;top:380px;width:360px;height:250px;z-index:240}
+.dict-log-body{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;background:#121517}
+.dict-entry{padding:6px 8px;background:#221c18;border-left:3px solid var(--amber);border-radius:2px;font:400 12px/1.35 'Chakra Petch',sans-serif;color:#ebe0c9}
+.dict-entry-head{font:700 11px 'Share Tech Mono',monospace;color:#ffb44c;margin-bottom:2px}
+#hud-tooltip{position:fixed;left:0;top:0;max-width:340px;padding:11px 16px;background:linear-gradient(180deg,#2b1a11 0%,#121518 100%);border:2px solid #96a2ab;border-left:4px solid var(--amber);border-radius:4px;box-shadow:inset 0 0 0 1px #08090a,0 10px 26px rgba(0,0,0,.96);pointer-events:none;z-index:20000;opacity:0;transition:opacity .12s ease}
+#hud-tooltip.visible{opacity:1}
+#hud-tooltip-title{font:700 16px/1.25 'Chakra Petch',sans-serif;color:#ffb44c;letter-spacing:.6px;text-shadow:0 1px 2px rgba(0,0,0,.9)}
+#hud-tooltip-sub{font:400 14.5px/1.4 'Chakra Petch',sans-serif;letter-spacing:.45px;color:#f5ebd6;margin-top:5px;display:none;white-space:pre-line}
+#hud-tooltip-sub.has-text{display:block}
+</style>
+</head>
+<body class="shutters-closed">
+<div id="screen-wrapper">
+<div id="booth-stage">
+<canvas id="booth-bg-canvas" width="1600" height="900"></canvas>
+<div id="booth-lighting-overlay"></div>
+<div class="wall-module-zone" id="left-module-zone" data-zone-title="ЛЕВЫЙ ОТСЕК ФУРГОНА (19×35)"></div>
+<div class="wall-module-zone" id="right-module-zone" data-zone-title="ПРАВЫЙ ОТСЕК ФУРГОНА (19×35)"></div>
+<div id="top-header-assembly">
+<div id="brand-signboard"><div class="sign-main">HAMHAMPANGPANG</div><div class="sign-sub">РАЙОН 9 • МОБИЛЬНЫЙ ФУДТРАК №04</div></div>
+<div id="news-ticker-strip"><div id="news-ticker-viewport"><div id="news-ticker-track"><span class="ticker-segment">◆ &nbsp;БОРТОВОЙ ТЕРМИНАЛ: Стоянка в секторе 9-B разрешена &nbsp;&nbsp;◆&nbsp;&nbsp; Давление в пневмоподвеске в норме &nbsp;&nbsp;◆&nbsp;&nbsp; Спрос на Клаб-сэндвич Ранга 9 вырос на 18%</span><span class="ticker-segment" aria-hidden="true">◆ &nbsp;БОРТОВОЙ ТЕРМИНАЛ: Стоянка в секторе 9-B разрешена &nbsp;&nbsp;◆&nbsp;&nbsp; Давление в пневмоподвеске в норме &nbsp;&nbsp;◆&nbsp;&nbsp; Спрос на Клаб-сэндвич Ранга 9 вырос на 18%</span></div></div></div>
+</div>
+<div id="window-frame">
+<canvas id="city-sky" class="city-parallax-layer" width="650" height="420"></canvas>
+<canvas id="city-towers" class="city-parallax-layer" width="650" height="420"></canvas>
+<canvas id="city-street" class="city-parallax-layer" width="650" height="420"></canvas>
+<div id="visitor-rig"><canvas id="visitor-canvas" width="230" height="240"></canvas></div>
+<div id="outdoor-counter-sill"></div>
+<div id="guest-bubble" class="hidden"><div class="guest-name" id="guest-name"></div><div class="guest-line" id="guest-line"></div><div id="guest-choices"></div></div>
+</div>
+<div id="counter-far-surface" class="grid-drop-zone drop-zone" data-zone="counter-far" data-base-zw="576" data-base-zh="96" data-tip="Уличный прилавок" data-tip-sub="Сюда посетители выкладывают доставленные товары."></div>
+<div id="window-shutters"></div>
+<div id="window-shift-badge"><span class="shift-val" id="shift-tag">СМЕНА 0</span></div>
+<div id="window-currency-group">
+<div id="visitor-wallet-badge" data-tip="Кошелёк клиента" data-tip-sub="Доступный бюджет текущего посетителя в Ан (₳)."><span class="client-wallet-lbl">КЛИЕНТ:</span><span class="client-wallet-val" id="visitor-wallet-val">0 ₳</span></div>
+<div id="window-currency-badge" data-tip="Касса" data-tip-sub="Выручка в Ан (₳) за текущую смену."><span class="ahn-val" id="ahn-tag">200 ₳</span></div>
+</div>
+
+<div id="window-side-panel">
+<button class="side-ctrl-btn active" id="btn-shutters" data-tip="Жалюзи" data-tip-sub="Закрыть или открыть стальные ставни раздаточного окна."><span class="ctrl-led"></span><span class="ctrl-ico">▤</span><span class="ctrl-lbl">ЖАЛЮЗИ</span></button>
+<button class="side-ctrl-btn active" id="btn-light" data-tip="Свет" data-tip-sub="Включить или выключить освещение внутри фургона."><span class="ctrl-led"></span><span class="ctrl-ico">💡</span><span class="ctrl-lbl">СВЕТ</span></button>
+<button class="side-ctrl-btn" id="dictaphone-unit" data-tip="Диктофон" data-tip-sub="Открыть журнал аудиозаписей и последних реплик посетителей."><span class="ctrl-led"></span><span class="ctrl-ico">📼</span><span class="ctrl-lbl">ДИКТОФОН</span></button>
+<button class="side-ctrl-btn" id="btn-alarm" data-tip="Тревога" data-tip-sub="Включить или выключить аварийную сирену."><span class="ctrl-led"></span><span class="ctrl-ico">🚨</span><span class="ctrl-lbl">ТРЕВОГА</span></button>
+</div>
+<div id="counter-assembly">
+<canvas id="counter-mesh-canvas" width="652" height="316"></canvas>
+<div id="counter-near-surface" class="grid-drop-zone drop-zone" data-zone="counter-near" data-base-zw="600" data-base-zh="144" data-tip="Прилавок" data-tip-sub="Выкладывайте вещи, чтобы привлечь клиентов."></div>
+<div id="serve-lever-wrap">
+<button id="serve-order-btn" data-tip="Выдать заказ" data-tip-sub="Завершить обслуживание или подтвердить сделку.">✔ ВЫДАТЬ ЗАКАЗ</button>
+<button id="btn-take-all" data-tip="Забрать всё" data-tip-sub="Переложить все предметы с уличного прилавка на свой прилавок.">📥 ЗАБРАТЬ ВСЁ</button>
+<button id="btn-dismiss" data-tip="След. клиент" data-tip-sub="Отпустить текущего посетителя и позвать следующего.">➜ СЛЕД. КЛИЕНТ</button>
+<button id="module-mode-btn" data-tip="Режим модулей" data-tip-sub="Включает перестановку, поворот и упаковку оборудования в ящики.">⚙ МОДУЛИ: ВЫКЛ</button>
+</div>
+
+<div class="wall-module-zone counter-sub-zone" id="under-counter-zone" data-zone-title="ТЕХНИЧЕСКАЯ НИША (25×4)"></div>
+</div>
+</div>
+</div>
+<script>
+(() => {
+    const CFG = {
+        STEP: 24,
+        STAGE_W: 1600,
+        STAGE_H: 900,
+        MAX_GRID_SEARCH: 600,
+        FRAME_MS: 33.33,
+        AUDIO_STEP_MS: 290,
+        CRATE_W: 96,
+        CRATE_H: 72
+    };
+
+    const DOM = {
+        stage: document.getElementById('booth-stage'),
+        ahnTag: document.getElementById('ahn-tag'),
+        shiftTag: document.getElementById('shift-tag'),
+        guestBubble: document.getElementById('guest-bubble'),
+        guestName: document.getElementById('guest-name'),
+        guestLine: document.getElementById('guest-line'),
+        guestChoices: document.getElementById('guest-choices'),
+        visitorRig: document.getElementById('visitor-rig'),
+        visitorCanvas: document.getElementById('visitor-canvas'),
+        counterFar: document.getElementById('counter-far-surface'),
+        counterNear: document.getElementById('counter-near-surface'),
+        modBtn: document.getElementById('module-mode-btn'),
+        dictUnit: document.getElementById('dictaphone-unit'),
+        sky: document.getElementById('city-sky'),
+        towers: document.getElementById('city-towers'),
+        street: document.getElementById('city-street')
+    };
+
+    const STATE = {
+        scale: 1,
+        ahn: 200,
+        shiftNum: 0,
+        shiftInitialized: false,
+        moduleEdit: false,
+        shuttersClosed: true,
+        lightOn: true,
+        alarmOn: false,
+        zOrder: 30,
+        monoX: -90,
+        alarmStep: 0,
+        rafId: null,
+        lastFrameTs: 0,
+        lastAudioTs: 0,
+        isHidden: false,
+        activeDebugTab: 'loot'
+    };
+
+    const PROPS_DB = Object.create(null);
+    const spriteCache = new Map();
+    const PACKED_MODULES = new Map();
+    const DEBUG_PROVIDERS = { loot: null, visitors: null, modules: null };
+    const LAZY_MENUS = new Map();
+    const DICTAPHONE_LOGS = [];
+    let modSeq = 0;
+
+    // Ленивые DOM-ссылки (создаются только при первом обращении)
+    let tipEl = null, tipTitleEl = null, tipSubEl = null;
+    let debugPopupEl = null, debugBodyEl = null;
+    let dictPopupEl = null, dictBodyEl = null;
+    let cellGhost = null, modGhost = null;
+
+    function getCellGhost() {
+        if (!cellGhost) {
+            cellGhost = Object.assign(document.createElement('div'), { className: 'cell-ghost' });
+        }
+        return cellGhost;
+    }
+
+    function getModGhost() {
+        if (!modGhost) {
+            modGhost = Object.assign(document.createElement('div'), { className: 'module-ghost' });
+        }
+        return modGhost;
+    }
+
+    function updateStageScale() {
+        STATE.scale = Math.min(window.innerWidth / CFG.STAGE_W, window.innerHeight / CFG.STAGE_H);
+        DOM.stage.style.transform = `scale(${STATE.scale})`;
+    }
+
+    // =========================================================================
+    // АУДИО (ЛЕНИВЫЙ AudioContext — СОЗДАЁТСЯ ТОЛЬКО ПОСЛЕ КЛИКА)
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+        if (STATE.isHidden) return null;
+        const A = window.AudioContext || window.webkitAudioContext;
+        if (!A) return null;
+        if (!audioCtx) audioCtx = new A();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+    }
+
+    function playSoftNote(f, d, p, dl = 0, ef = null) {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const n = ctx.currentTime + dl;
+        const o = ctx.createOscillator();
+        const fl = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f, n);
+        if (ef !== null) o.frequency.exponentialRampToValueAtTime(ef, n + d);
+        fl.type = 'lowpass';
+        fl.frequency.setValueAtTime(950, n);
+        g.gain.setValueAtTime(1e-4, n);
+        g.gain.linearRampToValueAtTime(p, n + 0.015);
+        g.gain.exponentialRampToValueAtTime(1e-4, n + d);
+        o.connect(fl);
+        fl.connect(g);
+        g.connect(ctx.destination);
+        o.start(n);
+        o.stop(n + d + 0.02);
+    }
+
+    function playTone(k) {
+        if (k === 'drop') playSoftNote(175, 0.11, 0.06, 0, 105);
+        else if (k === 'click') playSoftNote(460, 0.05, 0.035, 0, 340);
+        else if (k === 'ok') { playSoftNote(523.25, 0.18, 0.055, 0); playSoftNote(659.25, 0.28, 0.06, 0.11); }
+        else if (k === 'err') playSoftNote(200, 0.16, 0.04, 0, 150);
+        else if (k === 'shutter') playSoftNote(135, 0.26, 0.055, 0, 85);
+        else if (k === 'pack') { playSoftNote(330, 0.08, 0.045, 0, 220); playSoftNote(220, 0.12, 0.05, 0.06, 165); }
+        else if (k === 'unpack') { playSoftNote(240, 0.08, 0.045, 0, 360); playSoftNote(440, 0.14, 0.05, 0.06, 520); }
+    }
+
+    // =========================================================================
+    // ДИКТОФОН ПОСТА (ЛЕНИВОЕ ОКНО ЖУРНАЛА РЕПЛИК)
+    // =========================================================================
+    function recordToDictaphone(speaker, text) {
+        if (!speaker || !text) return;
+        const last = DICTAPHONE_LOGS[DICTAPHONE_LOGS.length - 1];
+        if (last && last.speaker === speaker && last.text === text) return;
+        DICTAPHONE_LOGS.push({ shift: STATE.shiftNum, speaker, text });
+        if (DICTAPHONE_LOGS.length > 40) DICTAPHONE_LOGS.shift();
+        if (dictPopupEl && dictPopupEl.classList.contains('open')) {
+            renderDictaphoneLogs();
+        }
+    }
+
+    function renderDictaphoneLogs() {
+        if (!dictBodyEl) return;
+        dictBodyEl.innerHTML = '';
+        if (!DICTAPHONE_LOGS.length) {
+            const empty = document.createElement('div');
+            empty.style.cssText = 'color:#9e8d78;font:12px Share Tech Mono,monospace;padding:12px;text-align:center;';
+            empty.textContent = 'На магнитной ленте пока нет записей.';
+            dictBodyEl.appendChild(empty);
+            return;
+        }
+        for (let i = DICTAPHONE_LOGS.length - 1; i >= 0; i--) {
+            const item = DICTAPHONE_LOGS[i];
+            const row = document.createElement('div');
+            row.className = 'dict-entry';
+            row.innerHTML = `<div class="dict-entry-head">[СМЕНА ${item.shift}] ${item.speaker}</div><div>${item.text}</div>`;
+            dictBodyEl.appendChild(row);
+        }
+    }
+
+    function toggleDictaphonePopup() {
+        if (!dictPopupEl) {
+            dictPopupEl = document.createElement('div');
+            dictPopupEl.id = 'dictaphone-popup';
+            dictPopupEl.className = 'draggable-popup';
+            dictPopupEl.innerHTML = `
+                <div class="popup-bar"><span>ДИКТОФОН ПОСТА • ЗАПИСИ</span><button class="popup-x" id="close-dict-btn">✕</button></div>
+                <div class="dict-log-body"></div>
+            `;
+            DOM.stage.appendChild(dictPopupEl);
+            dictBodyEl = dictPopupEl.querySelector('.dict-log-body');
+            dictPopupEl.querySelector('#close-dict-btn').addEventListener('click', () => {
+                playTone('click');
+                dictPopupEl.classList.remove('open');
+                DOM.dictUnit.classList.remove('playing', 'active');
+                dictBodyEl.innerHTML = '';
+            });
+        }
+        const willOpen = !dictPopupEl.classList.contains('open');
+        playTone('click');
+        if (willOpen) {
+            dictPopupEl.classList.add('open');
+            DOM.dictUnit.classList.add('playing', 'active');
+            renderDictaphoneLogs();
+        } else {
+            dictPopupEl.classList.remove('open');
+            DOM.dictUnit.classList.remove('playing', 'active');
+            if (dictBodyEl) dictBodyEl.innerHTML = '';
+        }
+    }
+
+    // =========================================================================
+    // ОТРИСОВКА ФОНА И СТОЙКИ
+    // =========================================================================
+    function drawStaticScene() {
+        const bg = document.getElementById('booth-bg-canvas').getContext('2d');
+        const W = 1600, H = 900;
+        let s = 2077;
+        const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        const mg = bg.createLinearGradient(0, 0, 0, 862);
+        mg.addColorStop(0, '#22272b');
+        mg.addColorStop(0.65, '#2b3136');
+        mg.addColorStop(1, '#1e2326');
+        bg.fillStyle = mg;
+        bg.fillRect(0, 0, W, 862);
+        for (let x = 0; x < W; x += 160) {
+            bg.fillStyle = 'rgba(8,10,12,0.6)';
+            bg.fillRect(x, 0, 2, 862);
+            bg.fillStyle = 'rgba(255,255,255,0.05)';
+            bg.fillRect(x + 2, 0, 1, 862);
+            for (let y = 28; y < 850; y += 84) {
+                bg.fillStyle = '#101314';
+                bg.beginPath();
+                bg.arc(x + 8, y, 2.2, 0, Math.PI * 2);
+                bg.arc(x - 6, y, 2.2, 0, Math.PI * 2);
+                bg.fill();
+                bg.fillStyle = '#6c7780';
+                bg.beginPath();
+                bg.arc(x + 7.5, y - 0.5, 1.2, 0, Math.PI * 2);
+                bg.arc(x - 6.5, y - 0.5, 1.2, 0, Math.PI * 2);
+                bg.fill();
+            }
+        }
+        const wg = bg.createLinearGradient(0, 866, 0, H);
+        wg.addColorStop(0, '#3b2316');
+        wg.addColorStop(0.5, '#2d1a10');
+        wg.addColorStop(1, '#1c100a');
+        bg.fillStyle = wg;
+        bg.fillRect(0, 866, W, H - 866);
+        for (let x = 0; x < W; x += 36) {
+            bg.fillStyle = 'rgba(10,5,2,0.58)';
+            bg.fillRect(x, 866, 2, H - 866);
+            bg.fillStyle = 'rgba(165,105,64,0.09)';
+            bg.fillRect(x + 2, 866, 2, H - 866);
+        }
+        for (let i = 0; i < 360; i++) {
+            const py = Math.floor(rnd() * H);
+            bg.fillStyle = py < 862 ? (rnd() < 0.55 ? 'rgba(94,53,35,0.14)' : 'rgba(190,205,215,0.04)') : (rnd() < 0.6 ? 'rgba(12,6,3,0.22)' : 'rgba(150,95,55,0.11)');
+            bg.fillRect(Math.floor(rnd() * W), py, Math.floor(rnd() * 18) + 4, 1.5);
+        }
+        const drawPipe = (px, py, pw, ph) => {
+            const pg = bg.createLinearGradient(px, 0, px + pw, 0);
+            pg.addColorStop(0, '#2b211a');
+            pg.addColorStop(0.35, '#7a5836');
+            pg.addColorStop(0.7, '#473321');
+            pg.addColorStop(1, '#1c1510');
+            bg.fillStyle = pg;
+            bg.fillRect(px, py, pw, ph);
+            bg.strokeStyle = '#0f0c0a';
+            bg.lineWidth = 1;
+            bg.strokeRect(px, py, pw, ph);
+            for (let cy = py + 48; cy < py + ph - 24; cy += 110) {
+                bg.fillStyle = '#4f585e';
+                bg.fillRect(px - 3, cy, pw + 6, 8);
+                bg.strokeStyle = '#111314';
+                bg.strokeRect(px - 3, cy, pw + 6, 8);
+            }
+        };
+        drawPipe(482, 174, 8, 690);
+        drawPipe(1110, 174, 8, 690);
+        const drawTrim = (ty, th) => {
+            bg.fillStyle = '#191d20';
+            bg.fillRect(0, ty, W, th);
+            bg.fillStyle = '#8c969e';
+            bg.fillRect(0, ty, W, 2);
+            bg.fillStyle = '#c9923e';
+            bg.fillRect(0, ty + th - 2, W, 2);
+            for (let bx = 24; bx < W; bx += 72) {
+                bg.fillStyle = '#111417';
+                bg.beginPath();
+                bg.arc(bx, ty + th / 2, 2.2, 0, Math.PI * 2);
+                bg.fill();
+                bg.fillStyle = '#d9a752';
+                bg.beginPath();
+                bg.arc(bx - 0.6, ty + th / 2 - 0.6, 1.2, 0, Math.PI * 2);
+                bg.fill();
+            }
+        };
+        drawTrim(0, 12);
+        drawTrim(862, 12);
+        const drawHazard = (x, y, w, h) => {
+            bg.save();
+            bg.beginPath();
+            bg.rect(x, y, w, h);
+            bg.clip();
+            bg.fillStyle = '#181b1d';
+            bg.fillRect(x, y, w, h);
+            bg.fillStyle = '#c98422';
+            for (let i = -h; i < w + h; i += 24) {
+                bg.beginPath();
+                bg.moveTo(x + i, y);
+                bg.lineTo(x + i + 12, y);
+                bg.lineTo(x + i + 12 - h, y + h);
+                bg.lineTo(x + i - h, y + h);
+                bg.closePath();
+                bg.fill();
+            }
+            bg.strokeStyle = '#0c0e10';
+            bg.lineWidth = 1.5;
+            bg.strokeRect(x, y, w, h);
+            bg.restore();
+        };
+        drawHazard(496, 158, 608, 10);
+        const fx = 496, fy = 170, fw = 608, fh = 362, ft = 14;
+        const fg = bg.createLinearGradient(fx, fy, fx, fy + fh);
+        fg.addColorStop(0, '#3b4247');
+        fg.addColorStop(0.5, '#282d30');
+        fg.addColorStop(1, '#1a1d1f');
+        bg.fillStyle = fg;
+        bg.fillRect(fx, fy, fw, fh);
+        bg.strokeStyle = '#0d0f10';
+        bg.lineWidth = 2;
+        bg.strokeRect(fx, fy, fw, fh);
+        bg.strokeStyle = '#88939c';
+        bg.lineWidth = 2;
+        bg.strokeRect(fx + 2, fy + 2, fw - 4, fh - 4);
+        bg.strokeStyle = '#c9923e';
+        bg.lineWidth = 1.5;
+        bg.strokeRect(fx + ft - 2, fy + ft - 2, fw - (ft - 2) * 2, fh - (ft - 2) * 2);
+        [[fx + 7, fy + 7], [fx + fw - 7, fy + 7], [fx + 7, fy + fh - 7], [fx + fw - 7, fy + fh - 7]].forEach(([bx, by]) => {
+            bg.fillStyle = '#14171a';
+            bg.beginPath();
+            bg.arc(bx, by, 3.5, 0, Math.PI * 2);
+            bg.fill();
+            bg.fillStyle = '#e6c384';
+            bg.beginPath();
+            bg.arc(bx - 0.8, by - 0.8, 1.8, 0, Math.PI * 2);
+            bg.fill();
+        });
+
+        const cm = document.getElementById('counter-mesh-canvas').getContext('2d');
+        const cW = 652, cH = 316, topH = 144, rimH = 36, ins = 22;
+        cm.fillStyle = '#78828a';
+        cm.fillRect(ins, 0, cW - ins * 2, 5);
+        const tg = cm.createLinearGradient(0, 5, 0, topH);
+        tg.addColorStop(0, '#2e3438');
+        tg.addColorStop(0.55, '#3f474d');
+        tg.addColorStop(1, '#272c30');
+        cm.fillStyle = tg;
+        cm.beginPath();
+        cm.moveTo(ins, 5);
+        cm.lineTo(cW - ins, 5);
+        cm.lineTo(cW, topH);
+        cm.lineTo(0, topH);
+        cm.closePath();
+        cm.fill();
+        cm.strokeStyle = 'rgba(12, 15, 17, 0.45)';
+        cm.lineWidth = 1.5;
+        for (let i = -3; i <= 3; i++) {
+            cm.beginPath();
+            cm.moveTo(cW / 2 + i * 78, 5);
+            cm.lineTo(cW / 2 + i * 84, topH);
+            cm.stroke();
+        }
+        cm.save();
+        cm.beginPath();
+        cm.rect(0, 5, cW, topH - 5);
+        cm.clip();
+        cm.strokeStyle = '#9aa4ad';
+        cm.lineWidth = 3;
+        cm.beginPath();
+        cm.moveTo(ins + 1.5, 5);
+        cm.lineTo(1.5, topH);
+        cm.moveTo(cW - ins - 1.5, 5);
+        cm.lineTo(cW - 1.5, topH);
+        cm.stroke();
+        cm.restore();
+        const rg = cm.createLinearGradient(0, topH, 0, topH + rimH);
+        rg.addColorStop(0, '#b0bac2');
+        rg.addColorStop(0.12, '#68737a');
+        rg.addColorStop(0.24, '#472b1c');
+        rg.addColorStop(0.84, '#2b1910');
+        rg.addColorStop(0.92, '#c9923e');
+        rg.addColorStop(1, '#120b07');
+        cm.fillStyle = rg;
+        cm.fillRect(0, topH, cW, rimH);
+        cm.fillStyle = '#88939c';
+        cm.fillRect(0, topH, 1.5, rimH - 2);
+        cm.fillRect(cW - 1.5, topH, 1.5, rimH - 2);
+        const bT = topH + rimH, bI = 22;
+        const bG = cm.createLinearGradient(0, bT, 0, cH);
+        bG.addColorStop(0, '#140c08');
+        bG.addColorStop(0.14, '#24150e');
+        bG.addColorStop(0.45, '#362015');
+        bG.addColorStop(0.9, '#26160f');
+        bG.addColorStop(1, '#170d08');
+        cm.fillStyle = bG;
+        cm.fillRect(bI, bT, cW - bI * 2, cH - bT);
+        cm.fillStyle = 'rgba(10, 5, 2, 0.45)';
+        for (let sx = bI + 28; sx < cW - bI; sx += 32) cm.fillRect(sx, bT + 2, 2, cH - bT - 4);
+        cm.strokeStyle = '#68737a';
+        cm.lineWidth = 1.5;
+        cm.strokeRect(bI + 1.5, bT + 1.5, cW - (bI + 1.5) * 2, cH - bT - 1.5);
+        cm.strokeStyle = '#0b0d0e';
+        cm.lineWidth = 2;
+        cm.strokeRect(bI, bT, cW - bI * 2, cH - bT);
+        const oS = cm.createLinearGradient(0, bT, 0, bT + 26);
+        oS.addColorStop(0, 'rgba(4, 6, 8, 0.92)');
+        oS.addColorStop(0.5, 'rgba(4, 6, 8, 0.45)');
+        oS.addColorStop(1, 'rgba(4, 6, 8, 0)');
+        cm.fillStyle = oS;
+        cm.fillRect(bI, bT, cW - bI * 2, 26);
+
+        const sky = DOM.sky.getContext('2d');
+        const sg = sky.createLinearGradient(0, 0, 0, 420);
+        sg.addColorStop(0, '#1b242b');
+        sg.addColorStop(0.45, '#3b4852');
+        sg.addColorStop(0.82, '#7c6d5b');
+        sg.addColorStop(1, '#b89772');
+        sky.fillStyle = sg;
+        sky.fillRect(0, 0, 650, 420);
+        const st = DOM.street.getContext('2d');
+        st.fillStyle = '#3b4045';
+        st.fillRect(8, 108, 98, 312);
+        st.fillStyle = '#5e3523';
+        st.fillRect(4, 98, 106, 12);
+        st.fillStyle = '#34393d';
+        st.fillRect(514, 102, 98, 318);
+        st.fillStyle = '#1f2326';
+        st.fillRect(510, 92, 106, 12);
+        [128, 162, 196].forEach(wy => {
+            [24, 66, 528, 570].forEach(wx => {
+                st.fillStyle = '#14171a';
+                st.fillRect(wx - 2, wy - 2, 18, 25);
+                st.fillStyle = '#e0a858';
+                st.fillRect(wx, wy, 14, 21);
+            });
+        });
+        st.fillStyle = '#2b2f33';
+        st.fillRect(0, 272, 650, 148);
+        st.fillStyle = '#8c7a3e';
+        for (let lx = 20; lx < 640; lx += 64) st.fillRect(lx, 304, 34, 3);
+    }
+
+    const towerCtx = DOM.towers.getContext('2d');
+    const TOWERS = [
+        [26, 48, 66, 372, '#465057'], [104, 76, 72, 344, '#525d66'],
+        [188, 28, 82, 392, '#3c454b'], [286, 62, 68, 358, '#4d575f'],
+        [368, 38, 76, 382, '#384046'], [458, 70, 66, 350, '#485259'],
+        [538, 46, 76, 374, '#3e464d']
+    ];
+
+    function renderTowersAndTrain() {
+        towerCtx.clearRect(0, 0, 650, 420);
+        for (let i = 0; i < TOWERS.length; i++) {
+            const [x, y, w, h, c] = TOWERS[i];
+            towerCtx.fillStyle = c;
+            towerCtx.fillRect(x, y, w, h);
+        }
+        towerCtx.fillStyle = '#2c3236';
+        towerCtx.fillRect(0, 148, 650, 5);
+        STATE.monoX = STATE.monoX > 660 ? -100 : STATE.monoX + 1.8;
+        const px = Math.round(STATE.monoX);
+        towerCtx.fillStyle = '#dce3e8';
+        towerCtx.beginPath();
+        towerCtx.roundRect(px, 140, 92, 6, 3);
+        towerCtx.fill();
+        towerCtx.fillStyle = '#ff9d2e';
+        towerCtx.fillRect(px + 4, 142, 84, 2);
+    }
+
+    // =========================================================================
+    // СИСТЕМА СПРАЙТОВ И СЕТКИ
+    // =========================================================================
+    function makeSprite(w, h, fn) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        fn(c.getContext('2d'));
+        return c;
+    }
+
+    function drawModuleCrate(c, code, accent) {
+        const g = c.createLinearGradient(8, 8, 184, 136);
+        g.addColorStop(0, '#454e54');
+        g.addColorStop(0.5, '#2f353b');
+        g.addColorStop(1, '#1e2326');
+        c.fillStyle = g;
+        c.beginPath();
+        c.roundRect(8, 8, 176, 128, 8);
+        c.fill();
+        c.strokeStyle = '#0c0e10';
+        c.lineWidth = 4;
+        c.stroke();
+        c.strokeStyle = '#8c969e';
+        c.lineWidth = 2.5;
+        c.strokeRect(14, 14, 164, 116);
+        c.fillStyle = '#3b2417';
+        c.fillRect(20, 20, 152, 104);
+        c.strokeStyle = 'rgba(12,7,4,0.65)';
+        c.lineWidth = 2.5;
+        for (let y = 36; y < 120; y += 16) {
+            c.beginPath();
+            c.moveTo(20, y);
+            c.lineTo(172, y);
+            c.stroke();
+        }
+        c.fillStyle = '#24292e';
+        c.fillRect(20, 20, 152, 12);
+        c.fillRect(20, 112, 152, 12);
+        c.fillStyle = '#181b1e';
+        c.fillRect(24, 54, 144, 36);
+        c.strokeStyle = '#c9923e';
+        c.lineWidth = 2;
+        c.strokeRect(24, 54, 144, 36);
+        c.fillStyle = accent;
+        c.fillRect(28, 58, 10, 28);
+        c.fillStyle = '#ff9d2e';
+        c.font = 'bold 18px Chakra Petch, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(code, 102, 78);
+        [[17, 17], [175, 17], [17, 127], [175, 127]].forEach(([rx, ry]) => {
+            c.fillStyle = '#c9923e';
+            c.beginPath();
+            c.arc(rx, ry, 3.2, 0, Math.PI * 2);
+            c.fill();
+        });
+    }
+
+    function registerProp(key, def) {
+        if (!key || !def) return;
+        PROPS_DB[key] = def;
+        spriteCache.delete(key);
+    }
+
+    function getPropSprite(k) {
+        const d = PROPS_DB[k];
+        if (!d) return null;
+        let m = spriteCache.get(k);
+        if (!m) {
+            m = d.render();
+            spriteCache.set(k, m);
+        }
+        const c = document.createElement('canvas');
+        c.width = m.width;
+        c.height = m.height;
+        c.getContext('2d').drawImage(m, 0, 0);
+        return c;
+    }
+
+    const snap = (v, m) => Math.max(0, Math.min(m, Math.round(v / CFG.STEP) * CFG.STEP));
+    const zoneSize = z => ({
+        w: +(z.dataset.zw || z.dataset.baseZw || z.clientWidth || 288),
+        h: +(z.dataset.zh || z.dataset.baseZh || z.clientHeight || 144)
+    });
+    const rectsOverlap = (a, b, c, d, e, f, g, h) => !((a + c <= e) || (e + g <= a) || (b + d <= f) || (f + h <= b));
+
+    function collides(ct, sk, x, y, w, h, sl) {
+        const ch = ct.children;
+        const tc = sl.startsWith('.') ? sl.slice(1) : sl;
+        for (let i = 0; i < ch.length; i++) {
+            const e = ch[i];
+            if (e === sk || !e.classList.contains(tc)) continue;
+            if (rectsOverlap(
+                x, y, w, h,
+                parseFloat(e.style.left) || 0,
+                parseFloat(e.style.top) || 0,
+                +(e.dataset.w || e.dataset.mw || 0),
+                +(e.dataset.h || e.dataset.mh || 0)
+            )) return true;
+        }
+        return false;
+    }
+
+    function applyRotation(e, d) {
+        const n = ((Math.round(d / 90) * 90) % 360 + 360) % 360;
+        const bw = +e.dataset.baseW, bh = +e.dataset.baseH;
+        const s = n === 90 || n === 270;
+        const w = s ? bh : bw, h = s ? bw : bh;
+        e.dataset.deg = n;
+        e.dataset.w = w;
+        e.dataset.h = h;
+        e.style.width = w + 'px';
+        e.style.height = h + 'px';
+        const c = e.querySelector('canvas');
+        if (c) {
+            c.style.width = bw + 'px';
+            c.style.height = bh + 'px';
+            c.style.transform = `translate(-50%,-50%) rotate(${n}deg)`;
+        }
+    }
+
+    function setupModuleElement(m) {
+        if (!m || m.dataset.modReady === '1') return m;
+        m.dataset.modReady = '1';
+        if (!m.id) m.id = 'booth-mod-' + (++modSeq);
+        const cs = getComputedStyle(m);
+        const bw = +(m.dataset.baseMw || Math.round(parseFloat(cs.width)) || m.offsetWidth || 144);
+        const bh = +(m.dataset.baseMh || Math.round(parseFloat(cs.height)) || m.offsetHeight || 96);
+        m.dataset.baseMw = bw;
+        m.dataset.baseMh = bh;
+        if (m.querySelector('.drop-zone') && !m.dataset.reflowGrid) m.dataset.reflowGrid = '1';
+        if (m.dataset.reflowGrid === '1') {
+            const dz = m.querySelector('.drop-zone');
+            if (dz) {
+                const dcs = getComputedStyle(dz);
+                dz.dataset.baseZw = +(dz.dataset.baseZw || Math.round(parseFloat(dcs.width)) || dz.clientWidth || bw);
+                dz.dataset.baseZh = +(dz.dataset.baseZh || Math.round(parseFloat(dcs.height)) || dz.clientHeight || bh);
+            }
+        } else if (!m.querySelector('.module-rot-inner') && m.children.length > 0) {
+            const inn = document.createElement('div');
+            inn.className = 'module-rot-inner';
+            while (m.firstChild) inn.appendChild(m.firstChild);
+            m.appendChild(inn);
+        }
+        applyModuleRotation(m, +(m.dataset.deg || 0));
+        return m;
+    }
+
+    function applyModuleRotation(m, d) {
+        if (m.dataset.modReady !== '1') setupModuleElement(m);
+        const pD = +(m.dataset.deg || 0);
+        const n = ((Math.round(d / 90) * 90) % 360 + 360) % 360;
+        const bw = +m.dataset.baseMw, bh = +m.dataset.baseMh;
+        const s = n === 90 || n === 270;
+        const mw = s ? bh : bw, mh = s ? bw : bh;
+        m.dataset.deg = n;
+        m.dataset.mw = mw;
+        m.dataset.mh = mh;
+        m.style.width = mw + 'px';
+        m.style.height = mh + 'px';
+        if (m.dataset.reflowGrid === '1') {
+            const dz = m.querySelector('.drop-zone');
+            if (dz) {
+                const oW = +(dz.dataset.zw || dz.dataset.baseZw || bw);
+                const oH = +(dz.dataset.zh || dz.dataset.baseZh || bh);
+                const bW = +dz.dataset.baseZw, bH = +dz.dataset.baseZh;
+                const nW = s ? bH : bW, nH = s ? bW : bH;
+                dz.dataset.zw = nW;
+                dz.dataset.zh = nH;
+                dz.style.width = nW + 'px';
+                dz.style.height = nH + 'px';
+                const st = (((n - pD) / 90) % 4 + 4) % 4;
+                if (st > 0) {
+                    const ps = Array.from(dz.querySelectorAll('.stage-prop'));
+                    for (let i = 0; i < ps.length; i++) {
+                        const p = ps[i];
+                        let px = parseFloat(p.style.left) || 0, py = parseFloat(p.style.top) || 0, ph = +p.dataset.h, cW = oW, cH = oH;
+                        for (let j = 0; j < st; j++) {
+                            const nx = cH - py - ph, ny = px;
+                            px = nx;
+                            py = ny;
+                            ph = +p.dataset.w;
+                            [cW, cH] = [cH, cW];
+                        }
+                        applyRotation(p, +(p.dataset.deg || 0) + st * 90);
+                        p.style.left = Math.max(0, Math.min(nW - +p.dataset.w, px)) + 'px';
+                        p.style.top = Math.max(0, Math.min(nH - +p.dataset.h, py)) + 'px';
+                    }
+                }
+            }
+            return;
+        }
+        const inn = m.querySelector('.module-rot-inner');
+        if (inn) {
+            inn.style.width = bw + 'px';
+            inn.style.height = bh + 'px';
+            inn.style.transform = `translate(-50%, -50%) rotate(${n}deg)`;
+        }
+    }
+
+      function getModuleMeta(m) {
+        const title = (m.dataset.tip || m.dataset.modTitle || m.id || 'Модуль').trim();
+        const rawTag = (m.dataset.modCode || title.replace(/[^a-zA-Zа-яА-Я0-9]/g, '').slice(0, 4) || 'UNIT').toUpperCase();
+        const code = rawTag.startsWith('MOD') ? rawTag : `MOD • ${rawTag}`;
+        const accent = m.dataset.modAccent || '#ff9d2e';
+        const basePrice = Math.max(1, Math.round(Number(m.dataset.basePrice) || 120));
+        return { title: `Ящик: ${title}`, code, accent, basePrice };
+    }
+
+    function calculateModuleContentsPrice(modEl) {
+        const innerProps = Array.from(modEl.querySelectorAll('.stage-prop'));
+        if (typeof modEl._getContainedProps === 'function') {
+            const extra = modEl._getContainedProps() || [];
+            extra.forEach(p => { if (p && !innerProps.includes(p)) innerProps.push(p); });
+        }
+        let sum = 0;
+        innerProps.forEach(p => {
+            if (window.LootModule && typeof window.LootModule.calculateElementPrice === 'function') {
+                const res = window.LootModule.calculateElementPrice(p);
+                if (res && res.valid) sum += Math.max(0, res.currentPrice);
+            } else {
+                sum += Math.max(0, Math.round(Number(p.dataset.basePrice) || 0));
+            }
+        });
+        return sum;
+    }
+
+
+    function registerModule(modEl, opts = {}) {
+        if (!modEl) return null;
+        modEl.classList.add('booth-module');
+        if (opts.id) modEl.id = opts.id;
+        if (opts.width) modEl.dataset.baseMw = opts.width;
+        if (opts.height) modEl.dataset.baseMh = opts.height;
+        if (opts.title) modEl.dataset.tip = opts.title;
+        if (opts.sub) modEl.dataset.tipSub = opts.sub;
+        if (opts.editOnlyTip) modEl.dataset.tipEditOnly = '1';
+        if (opts.code) modEl.dataset.modCode = opts.code;
+        if (opts.accent) modEl.dataset.modAccent = opts.accent;
+        if (typeof opts.basePrice === 'number') modEl.dataset.basePrice = String(opts.basePrice);
+        if (opts.reflowGrid) modEl.dataset.reflowGrid = '1';
+        if (opts.noTrashPack) modEl.dataset.noTrashPack = '1';
+        if (typeof opts.onPack === 'function') modEl._onPack = opts.onPack;
+        if (typeof opts.onUnpack === 'function') modEl._onUnpack = opts.onUnpack;
+        setupModuleElement(modEl);
+        if (opts.zone && !modEl.parentElement) {
+            const z = typeof opts.zone === 'string' ? document.getElementById(opts.zone) : opts.zone;
+            if (z) {
+                modEl.style.left = `${(opts.col || 0) * CFG.STEP}px`;
+                modEl.style.top = `${(opts.row || 0) * CFG.STEP}px`;
+                z.appendChild(modEl);
+            }
+        }
+        return modEl;
+    }
+
+    function nearestFree(z, sk, wx, wy, w, h) {
+        const d = zoneSize(z);
+        if (w > d.w || h > d.h) return null;
+        const cols = Math.max(0, Math.floor((d.w - w) / CFG.STEP));
+        const rows = Math.max(0, Math.floor((d.h - h) / CFG.STEP));
+        const sx = snap(wx, cols * CFG.STEP);
+        const sy = snap(wy, rows * CFG.STEP);
+        if (!collides(z, sk, sx, sy, w, h, '.stage-prop')) return { x: sx, y: sy };
+        let best = null, bd = Infinity;
+        const tot = Math.min((rows + 1) * (cols + 1), CFG.MAX_GRID_SEARCH);
+        const str = cols + 1;
+        for (let i = 0; i < tot; i++) {
+            const tx = (i % str) * CFG.STEP;
+            const ty = Math.floor(i / str) * CFG.STEP;
+            if (!collides(z, sk, tx, ty, w, h, '.stage-prop')) {
+                const dist = Math.hypot(tx - sx, ty - sy);
+                if (dist < bd) {
+                    bd = dist;
+                    best = { x: tx, y: ty };
+                }
+            }
+        }
+        return best;
+    }
+
+    function spawnProp(zId, k, col, row) {
+        const z = document.querySelector(`.drop-zone[data-zone="${zId}"]`);
+        const def = PROPS_DB[k];
+        if (!z || !def) return null;
+        const el = document.createElement('div');
+        el.className = 'stage-prop';
+        el.dataset.type = k;
+        el.dataset.paper = def.isPaper ? '1' : '0';
+        el.dataset.baseW = def.w;
+        el.dataset.baseH = def.h;
+        el.dataset.tip = def.title;
+        if (def.sub) el.dataset.tipSub = def.sub;
+        if (def.tipHtml) el.dataset.tipHtml = def.tipHtml;
+        if (Array.isArray(def.tags) && def.tags.length) el.dataset.tags = def.tags.join(',');
+        if (typeof def.basePrice === 'number') el.dataset.basePrice = String(def.basePrice);
+        const spr = getPropSprite(k);
+        if (spr) el.appendChild(spr);
+        applyRotation(el, 0);
+        const w = +el.dataset.w, h = +el.dataset.h, d = zoneSize(z);
+        const tY = row === 'bottom' ? Math.max(0, d.h - h) : row * CFG.STEP;
+        const pos = nearestFree(z, el, col * CFG.STEP, tY, w, h);
+        if (!pos) {
+            playTone('err');
+            return null;
+        }
+        el.style.left = `${pos.x}px`;
+        el.style.top = `${pos.y}px`;
+        el.style.zIndex = `${++STATE.zOrder}`;
+        z.appendChild(el);
+        return el;
+    }
+
+    function syncModuleCrateTooltip(crateEl) {
+        if (!crateEl) return;
+        let basePrice = Math.max(1, Math.round(Number(crateEl.dataset.basePrice || 100)));
+        let totalPrice = basePrice;
+        let contentsCount = 0;
+        let contentsPrice = 0;
+
+        if (window.LootModule && typeof window.LootModule.calculateElementPrice === 'function') {
+            const info = window.LootModule.calculateElementPrice(crateEl);
+            if (info && info.valid) {
+                basePrice = info.moduleBasePrice || basePrice;
+                totalPrice = info.currentPrice || basePrice;
+                contentsCount = info.contentsCount || 0;
+                contentsPrice = info.contentsPrice || 0;
+            }
+        }
+
+        const extraText = contentsCount > 0
+            ? `\nВнутри предметов: ${contentsCount} шт. (+${contentsPrice} ₳)`
+            : '';
+        const bodyText = `Упакованное оборудование. Вынесите на стену в режиме модулей, чтобы установить.${extraText}\nБаза: ${basePrice} ₳ | Итого: ${totalPrice} ₳`;
+        crateEl.dataset.tipSub = `Теги: [модули]\n${bodyText}`;
+        if (window.LootModule && typeof window.LootModule.buildTooltipHtml === 'function') {
+            crateEl.dataset.tipHtml = window.LootModule.buildTooltipHtml(['модули'], bodyText);
+        }
+    }
+
+     function packModuleToCrate(modEl, targetZone, cx, cy) {
+        if (!modEl || !targetZone) return false;
+        setupModuleElement(modEl);
+        const mId = modEl.id;
+        const meta = getModuleMeta(modEl);
+        const contentsPrice = calculateModuleContentsPrice(modEl);
+
+        const el = document.createElement('div');
+        el.className = 'stage-prop';
+        el.dataset.type = 'module_crate';
+        el.dataset.paper = '0';
+        el.dataset.baseW = CFG.CRATE_W;
+        el.dataset.baseH = CFG.CRATE_H;
+        el.dataset.packedModule = mId;
+        el.dataset.basePrice = String(meta.basePrice);
+        el.dataset.contentsPrice = String(contentsPrice);
+        el.dataset.contentsCount = String(modEl.querySelectorAll('.stage-prop').length);
+        el.dataset.tags = 'модули';
+
+        el.dataset.tip = meta.title;
+        el.dataset.tipSub = 'Упакованное оборудование. Вынесите на стену в режиме модулей, чтобы установить.';
+        el.appendChild(makeSprite(192, 144, c => drawModuleCrate(c, meta.code, meta.accent)));
+        applyRotation(el, 0);
+        const w = +el.dataset.w, h = +el.dataset.h;
+        const zr = targetZone.getBoundingClientRect();
+        const wx = (cx - zr.left - targetZone.clientLeft) / STATE.scale - w / 2;
+        const wy = (cy - zr.top - targetZone.clientTop) / STATE.scale - h / 2;
+        const pos = nearestFree(targetZone, el, wx, wy, w, h);
+        if (!pos) return false;
+        if (typeof modEl._onPack === 'function') modEl._onPack(modEl, el);
+        PACKED_MODULES.set(mId, { el: modEl, deg: +(modEl.dataset.deg || 0) });
+        if (typeof modEl._getContainedProps === 'function') {
+            el._getContainedProps = modEl._getContainedProps;
+        }
+        if (modEl.parentElement) modEl.parentElement.removeChild(modEl);
+        el.style.left = `${pos.x}px`;
+        el.style.top = `${pos.y}px`;
+        el.style.zIndex = `${++STATE.zOrder}`;
+        targetZone.appendChild(el);
+        if (window.LootModule && typeof window.LootModule.setItemPriceModifier === 'function') {
+            window.LootModule.setItemPriceModifier(el, 15);
+        }
+
+        return true;
+    }
+
+    // =========================================================================
+    // ЦЕНТРАЛИЗОВАННАЯ ЛЕНИВАЯ ЗАГРУЗКА МЕНЮ, ПОДСКАЗОК И ДЕБАГ-КОНСОЛИ
+    // =========================================================================
+    function registerLazyMenu(id, factoryFn) {
+        if (!id || typeof factoryFn !== 'function') return;
+        LAZY_MENUS.set(id, { factoryFn, instance: null });
+    }
+
+    function openLazyMenu(id, ...args) {
+        const entry = LAZY_MENUS.get(id);
+        if (!entry) return null;
+        if (!entry.instance) {
+            entry.instance = entry.factoryFn();
+        }
+        if (entry.instance && typeof entry.instance.open === 'function') {
+            entry.instance.open(...args);
+        }
+        return entry.instance;
+    }
+
+    function closeLazyMenu(id) {
+        const entry = LAZY_MENUS.get(id);
+        if (entry && entry.instance && typeof entry.instance.close === 'function') {
+            entry.instance.close();
+        }
+    }
+
+    function ensureTooltipDom() {
+        if (tipEl) return;
+        tipEl = document.createElement('div');
+        tipEl.id = 'hud-tooltip';
+        tipTitleEl = document.createElement('div');
+        tipTitleEl.id = 'hud-tooltip-title';
+        tipSubEl = document.createElement('div');
+        tipSubEl.id = 'hud-tooltip-sub';
+        tipEl.appendChild(tipTitleEl);
+        tipEl.appendChild(tipSubEl);
+        document.body.appendChild(tipEl);
+    }
+
+    function hideTooltip() {
+        if (tipEl) tipEl.classList.remove('visible');
+    }
+
+    function updateTooltip(target, cx, cy) {
+        if (dragState || !target) {
+            hideTooltip();
+            return;
+        }
+        const node = target.closest('[data-tip]');
+        if (!node || (node.dataset.tipEditOnly === '1' && !STATE.moduleEdit)) {
+            hideTooltip();
+            return;
+        }
+        if (node.classList.contains('stage-prop') && window.LootModule && typeof window.LootModule.refreshElementTooltip === 'function') {
+            window.LootModule.refreshElementTooltip(node);
+        } else if (node.dataset.type === 'module_crate' || node.dataset.packedModule) {
+            syncModuleCrateTooltip(node);
+        }
+        ensureTooltipDom();
+
+        tipTitleEl.textContent = node.dataset.tip;
+        const tipHtml = node.dataset.tipHtml || '';
+        const sub = node.dataset.tipSub || '';
+        if (tipHtml) {
+            tipSubEl.innerHTML = tipHtml;
+            tipSubEl.classList.add('has-text');
+        } else {
+            tipSubEl.textContent = sub;
+            tipSubEl.classList.toggle('has-text', !!sub);
+        }
+        tipEl.classList.add('visible');
+        const pad = 16;
+        const rect = tipEl.getBoundingClientRect();
+        const x = Math.min(window.innerWidth - rect.width - 10, Math.max(10, cx + pad));
+        const y = (cy + pad + rect.height > window.innerHeight - 10)
+            ? Math.max(10, cy - rect.height - pad)
+            : Math.max(10, cy + pad);
+        tipEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    }
+
+    function registerDebugProvider(tabKey, providerOrList) {
+        if (!Object.prototype.hasOwnProperty.call(DEBUG_PROVIDERS, tabKey)) return;
+        DEBUG_PROVIDERS[tabKey] = providerOrList;
+        if (debugPopupEl && debugPopupEl.classList.contains('open') && STATE.activeDebugTab === tabKey) {
+            renderDebugTabContent(tabKey);
+        }
+    }
+
+    function resolveDebugItems(tabKey) {
+        const src = DEBUG_PROVIDERS[tabKey];
+        if (!src) return [];
+        return typeof src === 'function' ? (src() || []) : src;
+    }
+
+    function renderDebugTabContent(tabKey) {
+        if (!debugBodyEl) return;
+        STATE.activeDebugTab = tabKey;
+        debugPopupEl.querySelectorAll('.debug-tab').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tab === tabKey);
+        });
+        debugBodyEl.innerHTML = '';
+
+        const items = resolveDebugItems(tabKey);
+        if (!items.length) {
+            const empty = document.createElement('div');
+            empty.style.cssText = 'color:#9e8d78;font:12px Share Tech Mono,monospace;padding:12px;text-align:center;';
+            empty.textContent = 'Нет зарегистрированных элементов для этой вкладки.';
+            debugBodyEl.appendChild(empty);
+            return;
+        }
+
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            const btn = document.createElement('button');
+            btn.className = 'debug-item-btn';
+            btn.innerHTML = `<span>${item.title || item.id}</span><span class="debug-item-key">${item.id}</span>`;
+            btn.addEventListener('click', () => {
+                if (typeof item.spawn === 'function') {
+                    const res = item.spawn();
+                    playTone(res ? 'drop' : 'err');
+                }
+            });
+            debugBodyEl.appendChild(btn);
+        }
+    }
+
+    function ensureDebugPopup() {
+        if (debugPopupEl) return debugPopupEl;
+        debugPopupEl = document.createElement('div');
+        debugPopupEl.id = 'debug-popup';
+        debugPopupEl.className = 'draggable-popup';
+        debugPopupEl.innerHTML = `
+            <div class="popup-bar"><span>DEBUG КОНСОЛЬ [Ё]</span><button class="popup-x" id="close-debug-btn">✕</button></div>
+            <div class="debug-tabs">
+                <button class="debug-tab active" data-tab="loot">ЛУТ</button>
+                <button class="debug-tab" data-tab="visitors">ПОСЕТИТЕЛИ</button>
+                <button class="debug-tab" data-tab="modules">МОДУЛИ</button>
+            </div>
+            <div class="debug-body"></div>
+        `;
+        DOM.stage.appendChild(debugPopupEl);
+        debugBodyEl = debugPopupEl.querySelector('.debug-body');
+
+        debugPopupEl.querySelector('#close-debug-btn').addEventListener('click', () => {
+            playTone('click');
+            debugPopupEl.classList.remove('open');
+            debugBodyEl.innerHTML = '';
+        });
+
+        debugPopupEl.querySelectorAll('.debug-tab').forEach(tabBtn => {
+            tabBtn.addEventListener('click', () => {
+                playTone('click');
+                renderDebugTabContent(tabBtn.dataset.tab);
+            });
+        });
+
+        return debugPopupEl;
+    }
+
+    function toggleDebugMenu() {
+        const popup = ensureDebugPopup();
+        const willOpen = !popup.classList.contains('open');
+        playTone('click');
+        if (willOpen) {
+            popup.classList.add('open');
+            renderDebugTabContent(STATE.activeDebugTab);
+        } else {
+            popup.classList.remove('open');
+            if (debugBodyEl) debugBodyEl.innerHTML = '';
+        }
+    }
+
+    // =========================================================================
+    // СОСТОЯНИЕ СМЕНЫ (СТАРТ СО СМЕНЫ 0)
+    // =========================================================================
+    function updateShiftBadge() {
+        if (DOM.shiftTag) {
+            DOM.shiftTag.textContent = `СМЕНА ${STATE.shiftNum}`;
+        }
+    }
+
+    function beginCurrentShift() {
+        STATE.shiftInitialized = true;
+        updateShiftBadge();
+        if (window.ShiftModule && typeof window.ShiftModule.startShift === 'function') {
+            window.ShiftModule.startShift(STATE.shiftNum);
+        } else if (window.VisitorsModule && typeof window.VisitorsModule.startShift === 'function') {
+            window.VisitorsModule.startShift(STATE.shiftNum);
+        } else if (window.VisitorsModule) {
+            window.VisitorsModule.inviteGuest();
+        }
+    }
+
+
+    function setShift(num) {
+        STATE.shiftNum = Math.max(0, Math.floor(Number(num) || 0));
+        STATE.shiftInitialized = false;
+        updateShiftBadge();
+        if (!STATE.shuttersClosed) {
+            beginCurrentShift();
+        }
+    }
+
+    // =========================================================================
+    // ПЕРЕТАСКИВАНИЕ И ВРАЩЕНИЕ ПРЕДМЕТОВ / МОДУЛЕЙ / ОКОН
+    // =========================================================================
+    let dragState = null;
+
+    function getUnderElement(el, cx, cy) {
+        el.style.pointerEvents = 'none';
+        const u = document.elementFromPoint(cx, cy);
+        el.style.pointerEvents = 'auto';
+        return u;
+    }
+
+    function getModuleSnap(mZ, el) {
+        setupModuleElement(el);
+        const zr = mZ.getBoundingClientRect();
+        const mr = el.getBoundingClientRect();
+        const mw = +el.dataset.mw, mh = +el.dataset.mh;
+        const fits = mw <= mZ.clientWidth && mh <= mZ.clientHeight;
+        const gx = snap((mr.left - zr.left - mZ.clientLeft) / STATE.scale, Math.max(0, mZ.clientWidth - mw));
+        const gy = snap((mr.top - zr.top - mZ.clientTop) / STATE.scale, Math.max(0, mZ.clientHeight - mh));
+        return { gx, gy, mw, mh, blocked: !fits || collides(mZ, el, gx, gy, mw, mh, '.booth-module') };
+    }
+
+    function updateDragPreview() {
+        if (!dragState) return;
+        const { mode, el, cx, cy } = dragState;
+        const u = getUnderElement(el, cx, cy);
+        const cg = getCellGhost();
+        const mg = getModGhost();
+
+        if (mode === 'prop') {
+            mg.style.display = 'none';
+            const z = u ? u.closest('.drop-zone') : null;
+            if (!z) { cg.style.display = 'none'; return; }
+            const zr = z.getBoundingClientRect(), er = el.getBoundingClientRect();
+            const w = +el.dataset.w, h = +el.dataset.h, d = zoneSize(z);
+            const gx = snap((er.left - zr.left - z.clientLeft) / STATE.scale, Math.max(0, Math.floor((d.w - w) / CFG.STEP) * CFG.STEP));
+            const gy = snap((er.top - zr.top - z.clientTop) / STATE.scale, Math.max(0, Math.floor((d.h - h) / CFG.STEP) * CFG.STEP));
+            if (cg.parentElement !== z) z.appendChild(cg);
+            cg.style.display = 'block';
+            cg.style.left = `${gx}px`;
+            cg.style.top = `${gy}px`;
+            cg.style.width = `${w}px`;
+            cg.style.height = `${h}px`;
+            const forbiddenForStock = el.dataset.visitorStock === '1' && z.dataset.zone !== 'counter-far' && z.dataset.zone !== 'counter-near';
+            cg.classList.toggle('blocked', forbiddenForStock || collides(z, el, gx, gy, w, h, '.stage-prop'));
+        } else if (mode === 'mod') {
+            const mZ = u ? u.closest('.wall-module-zone') : null;
+            if (mZ) {
+                cg.style.display = 'none';
+                const { gx, gy, mw, mh, blocked } = getModuleSnap(mZ, el);
+                if (mg.parentElement !== mZ) mZ.appendChild(mg);
+                mg.style.display = 'block';
+                mg.style.left = `${gx}px`;
+                mg.style.top = `${gy}px`;
+                mg.style.width = `${mw}px`;
+                mg.style.height = `${mh}px`;
+                mg.classList.toggle('blocked', blocked);
+                return;
+            }
+            mg.style.display = 'none';
+            const dz = u ? u.closest('.drop-zone') : null;
+            if (!dz || el.contains(dz)) { cg.style.display = 'none'; return; }
+            const zr = dz.getBoundingClientRect();
+            const wx = (cx - zr.left - dz.clientLeft) / STATE.scale - CFG.CRATE_W / 2;
+            const wy = (cy - zr.top - dz.clientTop) / STATE.scale - CFG.CRATE_H / 2;
+            const pos = nearestFree(dz, null, wx, wy, CFG.CRATE_W, CFG.CRATE_H);
+            if (cg.parentElement !== dz) dz.appendChild(cg);
+            cg.style.display = 'block';
+            cg.style.left = `${pos ? pos.x : 0}px`;
+            cg.style.top = `${pos ? pos.y : 0}px`;
+            cg.style.width = `${CFG.CRATE_W}px`;
+            cg.style.height = `${CFG.CRATE_H}px`;
+            cg.classList.toggle('blocked', !pos);
+        } else if (mode === 'unpack') {
+            const mZ = u ? u.closest('.wall-module-zone') : null;
+            if (mZ) {
+                cg.style.display = 'none';
+                const rec = PACKED_MODULES.get(el.dataset.packedModule);
+                if (!rec) { mg.style.display = 'none'; return; }
+                const modEl = rec.el;
+                applyModuleRotation(modEl, rec.deg);
+                const mw = +modEl.dataset.mw, mh = +modEl.dataset.mh;
+                const zr = mZ.getBoundingClientRect(), mr = el.getBoundingClientRect();
+                const fits = mw <= mZ.clientWidth && mh <= mZ.clientHeight;
+                const gx = snap((mr.left + mr.width / 2 - zr.left - mZ.clientLeft) / STATE.scale - mw / 2, Math.max(0, mZ.clientWidth - mw));
+                const gy = snap((mr.top + mr.height / 2 - zr.top - mZ.clientTop) / STATE.scale - mh / 2, Math.max(0, mZ.clientHeight - mh));
+                const blocked = !fits || collides(mZ, modEl, gx, gy, mw, mh, '.booth-module');
+                if (mg.parentElement !== mZ) mZ.appendChild(mg);
+                mg.style.display = 'block';
+                mg.style.left = `${gx}px`;
+                mg.style.top = `${gy}px`;
+                mg.style.width = `${mw}px`;
+                mg.style.height = `${mh}px`;
+                mg.classList.toggle('blocked', blocked);
+                return;
+            }
+            mg.style.display = 'none';
+            const z = u ? u.closest('.drop-zone') : null;
+            if (!z) { cg.style.display = 'none'; return; }
+            const zr = z.getBoundingClientRect(), er = el.getBoundingClientRect();
+            const w = +el.dataset.w, h = +el.dataset.h, d = zoneSize(z);
+            const gx = snap((er.left - zr.left - z.clientLeft) / STATE.scale, Math.max(0, Math.floor((d.w - w) / CFG.STEP) * CFG.STEP));
+            const gy = snap((er.top - zr.top - z.clientTop) / STATE.scale, Math.max(0, Math.floor((d.h - h) / CFG.STEP) * CFG.STEP));
+            if (cg.parentElement !== z) z.appendChild(cg);
+            cg.style.display = 'block';
+            cg.style.left = `${gx}px`;
+            cg.style.top = `${gy}px`;
+            cg.style.width = `${w}px`;
+            cg.style.height = `${h}px`;
+            cg.classList.toggle('blocked', collides(z, el, gx, gy, w, h, '.stage-prop'));
+        }
+    }
+
+    function startDrag(mode, el, cx, cy) {
+        hideTooltip();
+        if (mode === 'mod') setupModuleElement(el);
+        const r = el.getBoundingClientRect();
+        if (mode === 'popup') {
+            dragState = {
+                mode, el, cx, cy,
+                ox: (cx - r.left) / STATE.scale,
+                oy: (cy - r.top) / STATE.scale,
+                pw: el.offsetWidth || 268,
+                ph: el.offsetHeight || 174
+            };
+            return;
+        }
+        dragState = {
+            mode, el, cx, cy,
+            ox: cx - r.left,
+            oy: cy - r.top,
+            prevParent: el.parentElement,
+            px: parseFloat(el.style.left) || 0,
+            py: parseFloat(el.style.top) || 0,
+            prevDeg: +(el.dataset.deg || 0),
+            prevModDeg: mode === 'unpack' ? (PACKED_MODULES.get(el.dataset.packedModule)?.deg || 0) : 0
+        };
+        document.body.appendChild(el);
+        el.classList.add(mode === 'mod' ? 'module-grabbed' : 'grabbed');
+        el.style.left = `${r.left}px`;
+        el.style.top = `${r.top}px`;
+        el.style.transform = `scale(${STATE.scale})`;
+        el.style.transformOrigin = '0 0';
+        if (mode === 'prop' || mode === 'unpack') document.body.classList.add('is-dragging');
+    }
+
+    function onPointerMove(cx, cy) {
+        const nx = Math.max(-1, Math.min(1, (cx / window.innerWidth - 0.5) * 2));
+        const ny = Math.max(-1, Math.min(1, (cy / window.innerHeight - 0.5) * 2));
+        DOM.sky.style.transform = `translate3d(${Math.round(-nx * 5)}px, ${Math.round(-ny * 3)}px, 0)`;
+        DOM.towers.style.transform = `translate3d(${Math.round(-nx * 11)}px, ${Math.round(-ny * 6)}px, 0)`;
+        DOM.street.style.transform = `translate3d(${Math.round(-nx * 18)}px, ${Math.round(-ny * 10)}px, 0)`;
+        if (window.VisitorsModule) window.VisitorsModule.setLookTarget(nx, ny);
+        if (!dragState) {
+            updateTooltip(document.elementFromPoint(cx, cy), cx, cy);
+            return;
+        }
+        dragState.cx = cx;
+        dragState.cy = cy;
+        if (dragState.mode === 'popup') {
+            const sr = DOM.stage.getBoundingClientRect();
+            dragState.el.style.left = `${Math.max(8, Math.min(CFG.STAGE_W - dragState.pw - 8, (cx - sr.left) / STATE.scale - dragState.ox))}px`;
+            dragState.el.style.top = `${Math.max(8, Math.min(CFG.STAGE_H - dragState.ph - 8, (cy - sr.top) / STATE.scale - dragState.oy))}px`;
+        } else {
+            dragState.el.style.left = `${cx - dragState.ox}px`;
+            dragState.el.style.top = `${cy - dragState.oy}px`;
+            updateDragPreview();
+        }
+    }
+
+    function onPointerEnd() {
+        if (!dragState) return;
+        const { mode, el, cx, cy, prevParent, px, py, prevDeg, prevModDeg } = dragState;
+        dragState = null;
+        if (mode === 'popup') return;
+        document.body.classList.remove('is-dragging');
+        if (cellGhost) cellGhost.style.display = 'none';
+        if (modGhost) modGhost.style.display = 'none';
+        el.classList.remove('grabbed', 'module-grabbed');
+        el.style.transform = '';
+        el.style.transformOrigin = '';
+        const u = getUnderElement(el, cx, cy);
+
+        if (mode === 'prop') {
+            const isVisitorStock = el.dataset.visitorStock === '1';
+
+            // Неоплаченный товар посетителя нельзя выбросить в мусорку или сунуть в модуль
+            const hitMod = u ? u.closest('.booth-module') : null;
+            if (!isVisitorStock && hitMod && typeof hitMod._onDropOverModule === 'function') {
+                if (hitMod._onDropOverModule(el)) {
+                    return;
+                }
+            }
+
+            const w = +el.dataset.w, h = +el.dataset.h;
+            const t = u ? u.closest('.drop-zone') : null;
+            const allowedZone = !isVisitorStock || (t && (t.dataset.zone === 'counter-far' || t.dataset.zone === 'counter-near'));
+            if (t && allowedZone) {
+                const zr = t.getBoundingClientRect(), er = el.getBoundingClientRect(), d = zoneSize(t);
+                const cX = snap((er.left - zr.left - t.clientLeft) / STATE.scale, Math.max(0, Math.floor((d.w - w) / CFG.STEP) * CFG.STEP));
+                const cY = snap((er.top - zr.top - t.clientTop) / STATE.scale, Math.max(0, Math.floor((d.h - h) / CFG.STEP) * CFG.STEP));
+                if (!collides(t, el, cX, cY, w, h, '.stage-prop')) {
+                    el.style.left = `${cX}px`;
+                    el.style.top = `${cY}px`;
+                    el.style.zIndex = `${++STATE.zOrder}`;
+                    t.appendChild(el);
+                    playTone('drop');
+                    return;
+                }
+
+                if (el.dataset.paper === '1') {
+                    const sp = nearestFree(DOM.counterNear, el, 0, 0, w, h);
+                    if (sp) {
+                        el.style.left = `${sp.x}px`;
+                        el.style.top = `${sp.y}px`;
+                        el.style.zIndex = `${++STATE.zOrder}`;
+                        DOM.counterNear.appendChild(el);
+                        playTone('click');
+                        return;
+                    }
+                }
+            }
+            applyRotation(el, prevDeg);
+        } else if (mode === 'mod') {
+            const mZ = u ? u.closest('.wall-module-zone') : null;
+            if (mZ) {
+                const { gx, gy, blocked } = getModuleSnap(mZ, el);
+                if (!blocked) {
+                    el.style.left = `${gx}px`;
+                    el.style.top = `${gy}px`;
+                    mZ.appendChild(el);
+                    playTone('drop');
+                    return;
+                }
+            }
+            const dz = u ? u.closest('.drop-zone') : null;
+            if (dz && !el.contains(dz) && packModuleToCrate(el, dz, cx, cy)) {
+                playTone('pack');
+                return;
+            }
+            applyModuleRotation(el, prevDeg);
+        } else if (mode === 'unpack') {
+            const mZ = u ? u.closest('.wall-module-zone') : null;
+            if (mZ) {
+                const rec = PACKED_MODULES.get(el.dataset.packedModule);
+                if (rec) {
+                    const modEl = rec.el;
+                    applyModuleRotation(modEl, rec.deg);
+                    const mw = +modEl.dataset.mw, mh = +modEl.dataset.mh;
+                    const zr = mZ.getBoundingClientRect(), er = el.getBoundingClientRect();
+                    const fits = mw <= mZ.clientWidth && mh <= mZ.clientHeight;
+                    const gx = snap((er.left + er.width / 2 - zr.left - mZ.clientLeft) / STATE.scale - mw / 2, Math.max(0, mZ.clientWidth - mw));
+                    const gy = snap((er.top + er.height / 2 - zr.top - mZ.clientTop) / STATE.scale - mh / 2, Math.max(0, mZ.clientHeight - mh));
+                    if (fits && !collides(mZ, modEl, gx, gy, mw, mh, '.booth-module')) {
+                        PACKED_MODULES.delete(el.dataset.packedModule);
+                        if (el.parentElement) el.parentElement.removeChild(el);
+                        modEl.style.left = `${gx}px`;
+                        modEl.style.top = `${gy}px`;
+                        mZ.appendChild(modEl);
+                        if (typeof modEl._onUnpack === 'function') modEl._onUnpack(modEl);
+                        playTone('unpack');
+                        return;
+                    }
+                    applyModuleRotation(modEl, prevModDeg);
+                }
+            }
+            const w = +el.dataset.w, h = +el.dataset.h;
+            const t = u ? u.closest('.drop-zone') : null;
+            if (t) {
+                const zr = t.getBoundingClientRect(), er = el.getBoundingClientRect(), d = zoneSize(t);
+                const cX = snap((er.left - zr.left - t.clientLeft) / STATE.scale, Math.max(0, Math.floor((d.w - w) / CFG.STEP) * CFG.STEP));
+                const cY = snap((er.top - zr.top - t.clientTop) / STATE.scale, Math.max(0, Math.floor((d.h - h) / CFG.STEP) * CFG.STEP));
+                if (!collides(t, el, cX, cY, w, h, '.stage-prop')) {
+                    el.style.left = `${cX}px`;
+                    el.style.top = `${cY}px`;
+                    el.style.zIndex = `${++STATE.zOrder}`;
+                    t.appendChild(el);
+                    playTone('drop');
+                    return;
+                }
+            }
+            const rec = PACKED_MODULES.get(el.dataset.packedModule);
+            if (rec) rec.deg = prevModDeg;
+            applyRotation(el, prevDeg);
+        }
+
+        el.style.left = `${px}px`;
+        el.style.top = `${py}px`;
+        if (prevParent) prevParent.appendChild(el);
+        playTone('err');
+    }
+
+    function rotateActiveEntity(dl) {
+        if (!dragState) return;
+        const { mode, el } = dragState;
+        if (mode === 'prop') {
+            const ow = +el.dataset.w, oh = +el.dataset.h;
+            applyRotation(el, +(el.dataset.deg || 0) + dl);
+            el.style.left = `${parseFloat(el.style.left) + (ow - +el.dataset.w) * STATE.scale / 2}px`;
+            el.style.top = `${parseFloat(el.style.top) + (oh - +el.dataset.h) * STATE.scale / 2}px`;
+            updateDragPreview();
+            playTone('click');
+        } else if (mode === 'mod') {
+            const ow = +el.dataset.mw, oh = +el.dataset.mh;
+            applyModuleRotation(el, +(el.dataset.deg || 0) + dl);
+            el.style.left = `${parseFloat(el.style.left) + (ow - +el.dataset.mw) * STATE.scale / 2}px`;
+            el.style.top = `${parseFloat(el.style.top) + (oh - +el.dataset.mh) * STATE.scale / 2}px`;
+            updateDragPreview();
+            playTone('click');
+        } else if (mode === 'unpack') {
+            const u = getUnderElement(el, dragState.cx, dragState.cy);
+            const mZ = u ? u.closest('.wall-module-zone') : null;
+            if (mZ) {
+                const rec = PACKED_MODULES.get(el.dataset.packedModule);
+                if (rec) {
+                    rec.deg = ((rec.deg + dl) % 360 + 360) % 360;
+                    updateDragPreview();
+                    playTone('click');
+                }
+            } else {
+                const ow = +el.dataset.w, oh = +el.dataset.h;
+                applyRotation(el, +(el.dataset.deg || 0) + dl);
+                el.style.left = `${parseFloat(el.style.left) + (ow - +el.dataset.w) * STATE.scale / 2}px`;
+                el.style.top = `${parseFloat(el.style.top) + (oh - +el.dataset.h) * STATE.scale / 2}px`;
+                updateDragPreview();
+                playTone('click');
+            }
+        }
+    }
+
+    function setGuestDialogue(name, text, actions = []) {
+        DOM.guestName.textContent = name;
+        DOM.guestLine.textContent = text;
+        recordToDictaphone(name, text);
+        DOM.guestChoices.innerHTML = '';
+        if (Array.isArray(actions) && actions.length > 0) {
+            DOM.guestBubble.style.pointerEvents = 'auto';
+            for (let i = 0; i < actions.length; i++) {
+                const act = actions[i];
+                const btn = document.createElement('button');
+                btn.className = 'guest-choice-btn' + (act.isNext ? ' is-next' : '');
+                btn.textContent = act.label;
+                btn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    if (typeof act.onClick === 'function') act.onClick();
+                });
+                DOM.guestChoices.appendChild(btn);
+            }
+        } else {
+            DOM.guestBubble.style.pointerEvents = 'none';
+        }
+        DOM.guestBubble.classList.remove('hidden');
+    }
+
+    function hideGuestDialogue() {
+        DOM.guestBubble.classList.add('hidden');
+        DOM.guestBubble.style.pointerEvents = 'none';
+        DOM.guestChoices.innerHTML = '';
+    }
+
+    function addAhn(a) {
+        STATE.ahn += a;
+        DOM.ahnTag.textContent = `${STATE.ahn} ₳`;
+    }
+
+    function bindEvents() {
+        window.addEventListener('resize', updateStageScale);
+        document.addEventListener('mouseleave', hideTooltip);
+        document.addEventListener('visibilitychange', () => {
+            STATE.isHidden = document.hidden;
+            if (STATE.isHidden) hideTooltip();
+            else {
+                STATE.lastFrameTs = performance.now();
+                STATE.lastAudioTs = STATE.lastFrameTs;
+            }
+        });
+        ['contextmenu', 'selectstart', 'dragstart', 'auxclick'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+
+        document.addEventListener('mousedown', e => {
+            if (e.button === 1 || e.button === 3 || e.button === 4) { e.preventDefault(); return; }
+            if (e.button !== 0) return;
+            const p = e.target.closest('.stage-prop');
+            if (p) {
+                if (STATE.moduleEdit && p.dataset.packedModule) return startDrag('unpack', p, e.clientX, e.clientY);
+                if (!STATE.moduleEdit) return startDrag('prop', p, e.clientX, e.clientY);
+            }
+            const m = e.target.closest('.booth-module');
+            if (m && STATE.moduleEdit) return startDrag('mod', m, e.clientX, e.clientY);
+            const pb = e.target.closest('.popup-bar');
+            if (pb && !e.target.closest('.popup-x')) {
+                const win = pb.closest('.draggable-popup');
+                if (win) return startDrag('popup', win, e.clientX, e.clientY);
+            }
+        });
+
+        document.addEventListener('touchstart', e => {
+            const t = e.touches[0];
+            if (!t) return;
+            const p = e.target.closest('.stage-prop');
+            if (p) {
+                if (STATE.moduleEdit && p.dataset.packedModule) { e.preventDefault(); return startDrag('unpack', p, t.clientX, t.clientY); }
+                if (!STATE.moduleEdit) { e.preventDefault(); return startDrag('prop', p, t.clientX, t.clientY); }
+            }
+            const m = e.target.closest('.booth-module');
+            if (m && STATE.moduleEdit) { e.preventDefault(); return startDrag('mod', m, t.clientX, t.clientY); }
+            const pb = e.target.closest('.popup-bar');
+            if (pb && !e.target.closest('.popup-x')) {
+                const win = pb.closest('.draggable-popup');
+                if (win) { e.preventDefault(); return startDrag('popup', win, t.clientX, t.clientY); }
+            }
+        }, { passive: false });
+
+        window.addEventListener('mousemove', e => onPointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', onPointerEnd);
+        window.addEventListener('touchmove', e => { if (e.touches[0]) { if (dragState) e.preventDefault(); onPointerMove(e.touches[0].clientX, e.touches[0].clientY); } }, { passive: false });
+        window.addEventListener('touchend', onPointerEnd);
+
+        window.addEventListener('wheel', e => {
+            if (e.target.closest('.debug-body') || e.target.closest('.dict-log-body')) return;
+            e.preventDefault();
+            if (dragState && (dragState.mode === 'prop' || dragState.mode === 'mod' || dragState.mode === 'unpack')) {
+                rotateActiveEntity(e.deltaY > 0 ? 90 : -90);
+            }
+        }, { passive: false });
+
+        window.addEventListener('keydown', e => {
+            if (e.code === 'Backquote' || e.key === 'ё' || e.key === 'Ё' || e.key === '`' || e.key === '~') {
+                e.preventDefault();
+                toggleDebugMenu();
+                return;
+            }
+            const k = e.key.toLowerCase();
+            if (e.ctrlKey || e.metaKey || e.altKey || [' ', 'tab', 'backspace', 'escape', 'contextmenu', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown', 'home', 'end'].includes(k) || (/^f\d{1,2}$/.test(k) && k !== 'f11')) {
+                e.preventDefault();
+            }
+            if (!dragState || (dragState.mode !== 'prop' && dragState.mode !== 'mod' && dragState.mode !== 'unpack')) return;
+            const cur = dragState.mode === 'unpack' ? (PACKED_MODULES.get(dragState.el.dataset.packedModule)?.deg || 0) : +(dragState.el.dataset.deg || 0);
+            if (k === 'q' || k === 'й') rotateActiveEntity(-90);
+            else if (k === 'e' || k === 'у') rotateActiveEntity(90);
+            else if (e.key === 'ArrowUp') rotateActiveEntity(-cur);
+            else if (e.key === 'ArrowRight') rotateActiveEntity(90 - cur);
+            else if (e.key === 'ArrowDown') rotateActiveEntity(180 - cur);
+            else if (e.key === 'ArrowLeft') rotateActiveEntity(270 - cur);
+        }, { capture: true });
+
+        document.getElementById('serve-order-btn').addEventListener('click', () => {
+            if (window.VisitorsModule) window.VisitorsModule.completeGuestOrder();
+        });
+
+        document.getElementById('btn-take-all').addEventListener('click', () => {
+            if (dragState || STATE.shuttersClosed) {
+                playTone('err');
+                return;
+            }
+            const items = Array.from(DOM.counterFar.querySelectorAll('.stage-prop'));
+            if (!items.length) {
+                playTone('err');
+                return;
+            }
+            let moved = 0;
+            items.forEach(el => {
+                const w = +el.dataset.w, h = +el.dataset.h;
+                const pos = nearestFree(DOM.counterNear, el, 0, 0, w, h);
+                if (pos) {
+                    el.style.left = `${pos.x}px`;
+                    el.style.top = `${pos.y}px`;
+                    el.style.zIndex = `${++STATE.zOrder}`;
+                    DOM.counterNear.appendChild(el);
+                    moved++;
+                }
+            });
+            playTone(moved > 0 ? 'drop' : 'err');
+        });
+
+        DOM.dictUnit.addEventListener('click', toggleDictaphonePopup);
+
+        DOM.modBtn.addEventListener('click', () => {
+            if (dragState) return;
+            STATE.moduleEdit = !STATE.moduleEdit;
+            document.body.classList.toggle('module-edit-mode', STATE.moduleEdit);
+            DOM.modBtn.classList.toggle('active', STATE.moduleEdit);
+            DOM.modBtn.textContent = STATE.moduleEdit ? '⚙ МОДУЛИ: ВКЛ' : '⚙ МОДУЛИ: ВЫКЛ';
+            playTone('click');
+        });
+
+        document.getElementById('btn-shutters').addEventListener('click', function () {
+            STATE.shuttersClosed = !STATE.shuttersClosed;
+            document.body.classList.toggle('shutters-closed', STATE.shuttersClosed);
+            this.classList.toggle('active', STATE.shuttersClosed);
+            playTone('shutter');
+
+            if (!STATE.shuttersClosed && !STATE.shiftInitialized) {
+                beginCurrentShift();
+            }
+        });
+
+        document.getElementById('btn-light').addEventListener('click', function () {
+            STATE.lightOn = !STATE.lightOn;
+            document.body.classList.toggle('lights-off', !STATE.lightOn);
+            this.classList.toggle('active', STATE.lightOn);
+            playTone('click');
+        });
+
+        document.getElementById('btn-dismiss').addEventListener('click', () => {
+            if (window.VisitorsModule) window.VisitorsModule.dismissGuest();
+        });
+
+        document.getElementById('btn-alarm').addEventListener('click', function () {
+            STATE.alarmOn = !STATE.alarmOn;
+            this.classList.toggle('active', STATE.alarmOn);
+            playTone(STATE.alarmOn ? 'err' : 'click');
+        });
+    }
+
+    function updateFrame() {
+        renderTowersAndTrain();
+        if (window.VisitorsModule) window.VisitorsModule.updateAnimation();
+    }
+
+    function mainLoop(n) {
+        STATE.rafId = requestAnimationFrame(mainLoop);
+        if (STATE.isHidden) return;
+        if (n - STATE.lastFrameTs >= CFG.FRAME_MS) {
+            STATE.lastFrameTs = n;
+            updateFrame();
+        }
+        if (STATE.alarmOn && n - STATE.lastAudioTs >= CFG.AUDIO_STEP_MS) {
+            STATE.lastAudioTs = n;
+            playSoftNote((STATE.alarmStep++ % 2) === 0 ? 520 : 415, 0.34, 0.032);
+        }
+    }
+
+    window.BoothModules = {
+        registerProp,
+        registerModule,
+        setupModule: setupModuleElement,
+        packModule: packModuleToCrate,
+        getPackedModule: mId => (PACKED_MODULES.get(mId)?.el || null),
+        deletePackedModule: mId => PACKED_MODULES.delete(mId),
+        spawnProp,
+        playTone,
+        addAhn,
+        registerDebugProvider,
+        registerLazyMenu,
+        openLazyMenu,
+        closeLazyMenu,
+        isModuleEditMode: () => STATE.moduleEdit,
+        getCurrentShift: () => STATE.shiftNum,
+        setShift
+    };
+
+    window.addEventListener('beforeunload', () => {
+        if (STATE.rafId !== null) {
+            cancelAnimationFrame(STATE.rafId);
+            STATE.rafId = null;
+        }
+        if (window.VisitorsModule) window.VisitorsModule.cleanup();
+        if (audioCtx && audioCtx.state !== 'closed') audioCtx.close().catch(() => {});
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+        updateStageScale();
+        drawStaticScene();
+        updateShiftBadge();
+        document.querySelectorAll('.booth-module').forEach(setupModuleElement);
+
+        if (window.LootModule && typeof window.LootModule.registerAllLoot === 'function') {
+            window.LootModule.registerAllLoot();
+        }
+
+        if (window.VisitorsModule) {
+            window.VisitorsModule.init({
+                dom: {
+                    visitorRig: DOM.visitorRig,
+                    visitorCanvas: DOM.visitorCanvas,
+                    guestBubble: DOM.guestBubble,
+                    guestName: DOM.guestName,
+                    guestLine: DOM.guestLine,
+                    counterFar: DOM.counterFar,
+                    counterNear: DOM.counterNear
+                },
+                say: setGuestDialogue,
+                hideDialogue: hideGuestDialogue,
+                isShuttersClosed: () => STATE.shuttersClosed,
+                getCurrentShift: () => STATE.shiftNum,
+                setShift,
+                playTone,
+                addAhn,
+                spawnProp
+            });
+        }
+
+        bindEvents();
+        updateFrame();
+        STATE.lastFrameTs = performance.now();
+        STATE.lastAudioTs = STATE.lastFrameTs;
+        STATE.rafId = requestAnimationFrame(mainLoop);
+    });
+})();
+
+</script>
+<script src="modules.js"></script>
+<script src="loot.js"></script>
+<script src="shifts.js"></script>
+<script src="visitors.js"></script>
+</body>
+</html>
