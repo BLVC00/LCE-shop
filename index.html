@@ -157,9 +157,11 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
 <div class="wall-module-zone" id="left-module-zone" data-zone-title="ЛЕВЫЙ ОТСЕК ФУРГОНА (19×35)"></div>
 <div class="wall-module-zone" id="right-module-zone" data-zone-title="ПРАВЫЙ ОТСЕК ФУРГОНА (19×35)"></div>
 <div id="top-header-assembly">
-<div id="brand-signboard"><div class="sign-main">HAMHAMPANGPANG</div><div class="sign-sub">РАЙОН 9 • МОБИЛЬНЫЙ ФУДТРАК №04</div></div>
-<div id="news-ticker-strip"><div id="news-ticker-viewport"><div id="news-ticker-track"><span class="ticker-segment">◆ &nbsp;БОРТОВОЙ ТЕРМИНАЛ: Стоянка в секторе 9-B разрешена &nbsp;&nbsp;◆&nbsp;&nbsp; Давление в пневмоподвеске в норме &nbsp;&nbsp;◆&nbsp;&nbsp; Спрос на Клаб-сэндвич Ранга 9 вырос на 18%</span><span class="ticker-segment" aria-hidden="true">◆ &nbsp;БОРТОВОЙ ТЕРМИНАЛ: Стоянка в секторе 9-B разрешена &nbsp;&nbsp;◆&nbsp;&nbsp; Давление в пневмоподвеске в норме &nbsp;&nbsp;◆&nbsp;&nbsp; Спрос на Клаб-сэндвич Ранга 9 вырос на 18%</span></div></div></div>
+<div id="brand-signboard"><div class="sign-main">HAMHAMPANGPANG</div><div class="sign-sub">РАЙОН 14 • N-CORP • ФУДТРАК №04</div></div>
+<div id="news-ticker-strip"><div id="news-ticker-viewport"><div id="news-ticker-track"><span class="ticker-segment">◆ &nbsp;БОРТОВОЙ ТЕРМИНАЛ N-CORP: Стоянка на торговой площади Района 14 разрешена &nbsp;&nbsp;◆&nbsp;&nbsp; НАПОМИНАНИЕ О ТАБУ: Любая видеосъёмка на улицах строго запрещена &nbsp;&nbsp;◆&nbsp;&nbsp; Спрос на Энкифалин и припасы вырос на 18%</span><span class="ticker-segment" aria-hidden="true">◆ &nbsp;БОРТОВОЙ ТЕРМИНАЛ N-CORP: Стоянка на торговой площади Района 14 разрешена &nbsp;&nbsp;◆&nbsp;&nbsp; НАПОМИНАНИЕ О ТАБУ: Любая видеосъёмка на улицах строго запрещена &nbsp;&nbsp;◆&nbsp;&nbsp; Спрос на Энкифалин и припасы вырос на 18%</span></div></div></div>
 </div>
+
+
 <div id="window-frame">
 <canvas id="city-sky" class="city-parallax-layer" width="650" height="420"></canvas>
 <canvas id="city-towers" class="city-parallax-layer" width="650" height="420"></canvas>
@@ -601,63 +603,247 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
         cm.fillStyle = oS;
         cm.fillRect(bI, bT, cW - bI * 2, 26);
 
+        // --- СЛОЙ 1: МЯГКОЕ ДНЕВНОЕ НЕБО НАД ФРАНКО-РИМСКИМ КВАРТАЛОМ N CORP ---
         const sky = DOM.sky.getContext('2d');
         const sg = sky.createLinearGradient(0, 0, 0, 420);
-        sg.addColorStop(0, '#1b242b');
-        sg.addColorStop(0.45, '#3b4852');
-        sg.addColorStop(0.82, '#7c6d5b');
-        sg.addColorStop(1, '#b89772');
+        sg.addColorStop(0, '#7c8d9e');
+        sg.addColorStop(0.45, '#b6c2cc');
+        sg.addColorStop(0.82, '#dfd9ce');
+        sg.addColorStop(1, '#ede6d8');
         sky.fillStyle = sg;
         sky.fillRect(0, 0, 650, 420);
+
+        sky.fillStyle = 'rgba(232, 226, 214, 0.72)';
+        sky.beginPath();
+        sky.arc(325, 132, 54, Math.PI, 0);
+        sky.lineTo(388, 132);
+        sky.lineTo(388, 220);
+        sky.lineTo(262, 220);
+        sky.lineTo(262, 132);
+        sky.closePath();
+        sky.fill();
+        sky.fillRect(318, 62, 14, 18);
+
         const st = DOM.street.getContext('2d');
-        st.fillStyle = '#3b4045';
-        st.fillRect(8, 108, 98, 312);
-        st.fillStyle = '#5e3523';
-        st.fillRect(4, 98, 106, 12);
-        st.fillStyle = '#34393d';
-        st.fillRect(514, 102, 98, 318);
-        st.fillStyle = '#1f2326';
-        st.fillRect(510, 92, 106, 12);
-        [128, 162, 196].forEach(wy => {
-            [24, 66, 528, 570].forEach(wx => {
-                st.fillStyle = '#14171a';
-                st.fillRect(wx - 2, wy - 2, 18, 25);
-                st.fillStyle = '#e0a858';
-                st.fillRect(wx, wy, 14, 21);
+        st.fillStyle = '#e6dfd3';
+        st.fillRect(4, 68, 118, 352);
+        st.strokeStyle = '#a69d8e';
+        st.lineWidth = 1.4;
+        st.strokeRect(4, 68, 118, 352);
+
+        st.fillStyle = '#3c434a';
+        st.beginPath();
+        st.moveTo(0, 68);
+        st.lineTo(14, 44);
+        st.lineTo(112, 44);
+        st.lineTo(124, 68);
+        st.closePath();
+        st.fill();
+        st.strokeStyle = '#22262b';
+        st.stroke();
+
+        st.fillStyle = '#e0d8ca';
+        st.fillRect(498, 62, 124, 358);
+        st.strokeStyle = '#9e9587';
+        st.lineWidth = 1.4;
+        st.strokeRect(498, 62, 124, 358);
+
+        st.fillStyle = '#cfc6b6';
+        st.beginPath();
+        st.moveTo(494, 62);
+        st.lineTo(560, 38);
+        st.lineTo(626, 62);
+        st.closePath();
+        st.fill();
+        st.stroke();
+
+        [86, 138].forEach(wy => {
+            [24, 72, 520, 568].forEach(wx => {
+                st.fillStyle = '#2c3238';
+                st.fillRect(wx, wy, 18, 34);
+                st.fillStyle = '#6c7c8c';
+                st.fillRect(wx + 2, wy + 2, 14, 30);
+                st.strokeStyle = '#1f2326';
+                st.lineWidth = 1.2;
+                st.strokeRect(wx - 2, wy + 22, 22, 12);
             });
         });
-        st.fillStyle = '#2b2f33';
+
+        st.fillStyle = '#2b2420';
+        st.fillRect(10, 192, 102, 80);
+        st.fillStyle = '#ede6d8';
+        st.fillRect(8, 190, 10, 82);
+        st.fillRect(104, 190, 10, 82);
+        st.fillStyle = '#d99b4e';
+        st.fillRect(22, 214, 78, 42);
+        st.strokeStyle = '#3b281c';
+        st.lineWidth = 1.5;
+        st.strokeRect(22, 214, 78, 42);
+        for (let sx = 0; sx < 6; sx++) {
+            st.fillStyle = sx % 2 === 0 ? '#8c2822' : '#f0e9dc';
+            st.fillRect(10 + sx * 17, 192, 17, 16);
+        }
+        st.strokeStyle = '#1f1916';
+        st.strokeRect(10, 192, 102, 16);
+
+        st.fillStyle = '#263832';
+        st.strokeStyle = '#16211d';
+        st.lineWidth = 1.5;
+        st.fillRect(126, 204, 46, 68);
+        st.strokeRect(126, 204, 46, 68);
+        st.beginPath();
+        st.moveTo(123, 204);
+        st.lineTo(149, 188);
+        st.lineTo(175, 204);
+        st.closePath();
+        st.fill();
+        st.stroke();
+        st.fillStyle = '#e6b86a';
+        st.fillRect(133, 216, 32, 26);
+        st.strokeRect(133, 216, 32, 26);
+        st.fillStyle = '#f2ece1';
+        st.fillRect(131, 207, 36, 7);
+
+        st.fillStyle = '#262b30';
+        st.fillRect(506, 188, 106, 84);
+        st.fillStyle = '#ede6d8';
+        st.fillRect(502, 186, 10, 86);
+        st.fillRect(606, 186, 10, 86);
+        st.fillStyle = '#c9935b';
+        st.fillRect(518, 212, 82, 44);
+        st.strokeStyle = '#2b221a';
+        st.strokeRect(518, 212, 82, 44);
+        for (let sx = 0; sx < 6; sx++) {
+            st.fillStyle = sx % 2 === 0 ? '#2c4a66' : '#f2ece1';
+            st.fillRect(506 + sx * 17.6, 188, 17.6, 16);
+        }
+        st.strokeStyle = '#181c20';
+        st.strokeRect(506, 188, 106, 16);
+
+        st.fillStyle = '#dfd6c5';
+        st.strokeStyle = '#5c5346';
+        st.lineWidth = 1.5;
+        st.fillRect(450, 214, 44, 58);
+        st.strokeRect(450, 214, 44, 58);
+        st.fillStyle = '#7a2520';
+        st.fillRect(447, 206, 50, 10);
+        st.strokeRect(447, 206, 50, 10);
+        st.fillStyle = '#24292e';
+        st.fillRect(456, 222, 32, 22);
+
+        st.fillStyle = '#1e2226';
+        st.fillRect(182, 176, 4, 96);
+        st.fillStyle = '#ffd27d';
+        st.beginPath();
+        st.moveTo(178, 176);
+        st.lineTo(190, 176);
+        st.lineTo(188, 164);
+        st.lineTo(180, 164);
+        st.closePath();
+        st.fill();
+        st.strokeStyle = '#1e2226';
+        st.stroke();
+
+        st.fillStyle = '#8c867c';
         st.fillRect(0, 272, 650, 148);
-        st.fillStyle = '#8c7a3e';
-        for (let lx = 20; lx < 640; lx += 64) st.fillRect(lx, 304, 34, 3);
+        st.fillStyle = '#a39c90';
+        for (let row = 278; row < 340; row += 12) {
+            for (let col = (row % 24 === 0 ? 8 : 24); col < 640; col += 36) {
+                st.fillRect(col, row, 26, 7);
+            }
+        }
     }
 
     const towerCtx = DOM.towers.getContext('2d');
     const TOWERS = [
-        [26, 48, 66, 372, '#465057'], [104, 76, 72, 344, '#525d66'],
-        [188, 28, 82, 392, '#3c454b'], [286, 62, 68, 358, '#4d575f'],
-        [368, 38, 76, 382, '#384046'], [458, 70, 66, 350, '#485259'],
-        [538, 46, 76, 374, '#3e464d']
+        { x: 22, y: 54, w: 72, h: 366, col: '#e3dcd0', side: '#ccc4b6', roof: 'mansard' },
+        { x: 106, y: 76, w: 76, h: 344, col: '#ebe4d8', side: '#d4ccbe', roof: 'pediment' },
+        { x: 194, y: 46, w: 84, h: 374, col: '#dfd7c8', side: '#c7beb0', roof: 'dome' },
+        { x: 290, y: 34, w: 88, h: 386, col: '#e8e1d5', side: '#d1c9bb', roof: 'pediment', hasColumns: true },
+        { x: 390, y: 50, w: 80, h: 370, col: '#e2dbd0', side: '#cbc3b6', roof: 'mansard' },
+        { x: 482, y: 72, w: 72, h: 348, col: '#eae3d7', side: '#d2cabd', roof: 'pediment' },
+        { x: 564, y: 56, w: 74, h: 364, col: '#ded6c8', side: '#c7beb0', roof: 'mansard' }
     ];
 
     function renderTowersAndTrain() {
         towerCtx.clearRect(0, 0, 650, 420);
+
         for (let i = 0; i < TOWERS.length; i++) {
-            const [x, y, w, h, c] = TOWERS[i];
-            towerCtx.fillStyle = c;
-            towerCtx.fillRect(x, y, w, h);
+            const t = TOWERS[i];
+            towerCtx.fillStyle = t.col;
+            towerCtx.fillRect(t.x, t.y, t.w, t.h);
+            towerCtx.fillStyle = t.side;
+            towerCtx.fillRect(t.x + t.w - 14, t.y, 14, t.h);
+            towerCtx.strokeStyle = '#9e9587';
+            towerCtx.lineWidth = 1.2;
+            towerCtx.strokeRect(t.x, t.y, t.w, t.h);
+
+            towerCtx.fillStyle = '#bfb6a6';
+            towerCtx.fillRect(t.x - 2, t.y + 38, t.w + 4, 4);
+            towerCtx.fillRect(t.x - 2, t.y + 84, t.w + 4, 4);
+
+            if (t.roof === 'mansard') {
+                towerCtx.fillStyle = '#3b424a';
+                towerCtx.beginPath();
+                towerCtx.moveTo(t.x - 2, t.y);
+                towerCtx.lineTo(t.x + 8, t.y - 18);
+                towerCtx.lineTo(t.x + t.w - 8, t.y - 18);
+                towerCtx.lineTo(t.x + t.w + 2, t.y);
+                towerCtx.closePath();
+                towerCtx.fill();
+                towerCtx.strokeStyle = '#22262b';
+                towerCtx.stroke();
+            } else if (t.roof === 'pediment') {
+                towerCtx.fillStyle = t.col;
+                towerCtx.beginPath();
+                towerCtx.moveTo(t.x - 3, t.y);
+                towerCtx.lineTo(t.x + t.w / 2, t.y - 18);
+                towerCtx.lineTo(t.x + t.w + 3, t.y);
+                towerCtx.closePath();
+                towerCtx.fill();
+                towerCtx.stroke();
+            } else if (t.roof === 'dome') {
+                towerCtx.fillStyle = '#4e5d66';
+                towerCtx.beginPath();
+                towerCtx.arc(t.x + t.w / 2, t.y, t.w * 0.38, Math.PI, 0);
+                towerCtx.fill();
+                towerCtx.stroke();
+            }
+
+            if (t.hasColumns) {
+                towerCtx.fillStyle = '#f5efe4';
+                for (let cx = t.x + 10; cx <= t.x + t.w - 22; cx += 16) {
+                    towerCtx.fillRect(cx, t.y + 8, 6, 74);
+                    towerCtx.strokeRect(cx, t.y + 8, 6, 74);
+                }
+            } else {
+                towerCtx.fillStyle = '#5c6670';
+                for (let wy = t.y + 12; wy < 250; wy += 44) {
+                    towerCtx.fillRect(t.x + 12, wy, 10, 20);
+                    towerCtx.fillRect(t.x + t.w - 34, wy, 10, 20);
+                }
+            }
         }
-        towerCtx.fillStyle = '#2c3236';
-        towerCtx.fillRect(0, 148, 650, 5);
-        STATE.monoX = STATE.monoX > 660 ? -100 : STATE.monoX + 1.8;
+
+        towerCtx.fillStyle = '#9c9384';
+        towerCtx.fillRect(0, 148, 650, 6);
+
+        STATE.monoX = STATE.monoX > 660 ? -110 : STATE.monoX + 1.75;
         const px = Math.round(STATE.monoX);
-        towerCtx.fillStyle = '#dce3e8';
+        towerCtx.fillStyle = '#f2ece1';
+        towerCtx.strokeStyle = '#5c5346';
+        towerCtx.lineWidth = 1.4;
         towerCtx.beginPath();
-        towerCtx.roundRect(px, 140, 92, 6, 3);
+        towerCtx.roundRect(px, 138, 96, 9, 3);
         towerCtx.fill();
-        towerCtx.fillStyle = '#ff9d2e';
-        towerCtx.fillRect(px + 4, 142, 84, 2);
+        towerCtx.stroke();
+        towerCtx.fillStyle = '#8c2822';
+        towerCtx.fillRect(px + 5, 142, 86, 2.5);
     }
+
+                
+
+
 
     // =========================================================================
     // СИСТЕМА СПРАЙТОВ И СЕТКИ
@@ -739,10 +925,12 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
     }
 
     const snap = (v, m) => Math.max(0, Math.min(m, Math.round(v / CFG.STEP) * CFG.STEP));
-    const zoneSize = z => ({
-        w: +(z.dataset.zw || z.dataset.baseZw || z.clientWidth || 288),
-        h: +(z.dataset.zh || z.dataset.baseZh || z.clientHeight || 144)
-    });
+    const zoneSize = z => {
+        const w = +(z.dataset.zw || z.dataset.baseZw || z.clientWidth || 0);
+        const h = +(z.dataset.zh || z.dataset.baseZh || z.clientHeight || 0);
+        return { w: w > 0 ? w : 288, h: h > 0 ? h : 144 };
+    };
+
     const rectsOverlap = (a, b, c, d, e, f, g, h) => !((a + c <= e) || (e + g <= a) || (b + d <= f) || (f + h <= b));
 
     function collides(ct, sk, x, y, w, h, sl) {
@@ -915,7 +1103,7 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
         return modEl;
     }
 
-    function nearestFree(z, sk, wx, wy, w, h) {
+     function nearestFree(z, sk, wx, wy, w, h) {
         const d = zoneSize(z);
         if (w > d.w || h > d.h) return null;
         const cols = Math.max(0, Math.floor((d.w - w) / CFG.STEP));
@@ -923,22 +1111,61 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
         const sx = snap(wx, cols * CFG.STEP);
         const sy = snap(wy, rows * CFG.STEP);
         if (!collides(z, sk, sx, sy, w, h, '.stage-prop')) return { x: sx, y: sy };
-        let best = null, bd = Infinity;
-        const tot = Math.min((rows + 1) * (cols + 1), CFG.MAX_GRID_SEARCH);
-        const str = cols + 1;
-        for (let i = 0; i < tot; i++) {
-            const tx = (i % str) * CFG.STEP;
-            const ty = Math.floor(i / str) * CFG.STEP;
-            if (!collides(z, sk, tx, ty, w, h, '.stage-prop')) {
-                const dist = Math.hypot(tx - sx, ty - sy);
-                if (dist < bd) {
-                    bd = dist;
-                    best = { x: tx, y: ty };
+
+        // Строгий построчный обход сетки (сверху вниз, слева направо)
+        for (let r = 0; r <= rows; r++) {
+            for (let c = 0; c <= cols; c++) {
+                const tx = c * CFG.STEP;
+                const ty = r * CFG.STEP;
+                if (!collides(z, sk, tx, ty, w, h, '.stage-prop')) {
+                    return { x: tx, y: ty };
                 }
             }
         }
-        return best;
+        return null;
     }
+
+    function getAllPlayerStorageZones(includeOutdoor = true) {
+        const zones = [
+            DOM.counterNear,
+            ...Array.from(document.querySelectorAll('.cabinet-shelf-zone.drop-zone')),
+            ...Array.from(document.querySelectorAll('.showcase-inner.drop-zone'))
+        ];
+        if (includeOutdoor && !STATE.shuttersClosed && DOM.counterFar) {
+            zones.push(DOM.counterFar);
+        }
+        return zones.filter((z, idx, arr) => z && arr.indexOf(z) === idx);
+    }
+
+    function placePropSafely(el, preferredZones = []) {
+        if (!el) return false;
+        el.style.transform = '';
+        el.style.transformOrigin = '';
+        const w = +el.dataset.w || 48;
+        const h = +el.dataset.h || 48;
+        const isStock = el.dataset.visitorStock === '1';
+
+        const resolvedPreferred = preferredZones
+            .map(z => typeof z === 'string' ? document.querySelector(`.drop-zone[data-zone="${z}"]`) : z)
+            .filter(Boolean);
+
+        const candidateZones = isStock
+            ? [DOM.counterNear, DOM.counterFar].filter(Boolean)
+            : [...resolvedPreferred, ...getAllPlayerStorageZones(true)].filter((z, i, a) => z && a.indexOf(z) === i);
+
+        for (const z of candidateZones) {
+            const pos = nearestFree(z, el, 0, 0, w, h);
+            if (pos) {
+                el.style.left = `${pos.x}px`;
+                el.style.top = `${pos.y}px`;
+                el.style.zIndex = `${++STATE.zOrder}`;
+                z.appendChild(el);
+                return true;
+            }
+        }
+        return false;
+    }
+
 
     function spawnProp(zId, k, col, row) {
         const z = document.querySelector(`.drop-zone[data-zone="${zId}"]`);
@@ -1870,7 +2097,7 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
         }
     }
 
-    window.BoothModules = {
+ window.BoothModules = {
         registerProp,
         registerModule,
         setupModule: setupModuleElement,
@@ -1878,6 +2105,7 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
         getPackedModule: mId => (PACKED_MODULES.get(mId)?.el || null),
         deletePackedModule: mId => PACKED_MODULES.delete(mId),
         spawnProp,
+        placePropSafely,
         playTone,
         addAhn,
         registerDebugProvider,
