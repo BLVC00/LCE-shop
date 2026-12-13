@@ -1802,18 +1802,16 @@ window.CustomModules = (() => {
                 }
 
                 function clearLoadedToCounter() {
-                    const near = document.getElementById('counter-near-surface');
                     cState.slotEls.forEach(slot => {
                         if (!slot) return;
                         Array.from(slot.querySelectorAll('.stage-prop')).forEach(p => {
-                            p.style.transform = '';
-                            p.style.transformOrigin = '';
-                            p.style.left = '0px';
-                            p.style.top = '0px';
-                            if (near) near.appendChild(p);
+                            if (window.BoothModules && typeof window.BoothModules.placePropSafely === 'function') {
+                                window.BoothModules.placePropSafely(p, ['counter-near']);
+                            }
                         });
                     });
                 }
+
 
                 function pullComponentsForRecipe() {
                     const rec = getActiveRecipe();
@@ -2209,9 +2207,146 @@ window.CustomModules = (() => {
               
                 drawCrafter();
 
+
+            }
+        },
+        {
+            id: 'mod-drink-maker-1',
+            title: 'Автомат «WellCheers»',
+            sub: 'Готовит 6 напитков Города из жидкости (50 мл) и сырья.',
+            code: 'MOD • BAR',
+            accent: '#ff7f27',
+            basePrice: 230,
+            w: 144,
+            h: 192,
+            setupInstance(el, uniqueId, instanceIndex) {
+                el.style.cursor = 'pointer'; el.innerHTML = '';
+                const mk = (t, css, p, cls = '') => { const n = document.createElement(t); if (cls) n.className = cls; if (css) n.style.cssText = css; if (p) p.appendChild(n); return n; };
+                const rot = mk('div', '', el, 'module-rot-inner');
+                const canvas = mk('canvas', 'width:144px;height:192px;display:block;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.92));', rot);
+                canvas.width = 144; canvas.height = 192;
+                const ctx = canvas.getContext('2d'), menuId = `drink-maker-popup-${uniqueId}`;
+                const RECIPES = [
+                    { title: 'Травяной отвар Переулков', liq: 'water', liqName: 'Вода', ing: 'natural_fabric', ingName: 'Натуральная ткань', out: 'drink_herbal_brew', col: '#78a86b' },
+                    { title: 'Синтез-тоник Переулков', liq: 'water', liqName: 'Вода', ing: 'cheap_stimulator', ingName: 'Дешёвый стимулятор', out: 'drink_alley_tonic', col: '#e67e22' },
+                    { title: 'Бодрящий раф Офиса', liq: 'water', liqName: 'Вода', ing: 'standard_stimulator', ingName: 'Стандартный стимулятор', out: 'drink_office_raf', col: '#5dade2' },
+                    { title: 'Консервированный опыт (N-Корп)', liq: 'water', liqName: 'Вода', ing: 'strange_fabric', ingName: 'Странная ткань', out: 'drink_canned_experience', col: '#e6e8eb' },
+                    { title: 'Креветочная сода «WellCheers»', liq: 'enkephalin', liqName: 'Энкифалин', ing: 'ego_material', ingName: 'E.G.O-материал', out: 'drink_shrimp_soda', col: '#ff7f27' },
+                    { title: 'Ампула-эликсир «K-Корп»', liq: 'enkephalin', liqName: 'Энкифалин', ing: 'combat_stimulator', ingName: 'Стимулятор K-Корп', out: 'drink_kcorp_elixir', col: '#10ac84' }
+                ];
+                const st = { idx: 0, brew: false, prog: 0, last: 0, raf: null, open: false, lSlot: null, iSlot: null, outZ: null, msg: 'Загрузите жидкость (≥50 мл) и сырьё' };
+                const getL = () => st.lSlot && st.lSlot.querySelector('.stage-prop');
+                const getI = () => st.iSlot && st.iSlot.querySelector('.stage-prop');
+                const hasL = () => { const p = getL(), r = RECIPES[st.idx]; return !!(p && p.dataset.isContainer === '1' && p.dataset.liquidType === r.liq && Number(p.dataset.liquidMl || 0) >= 50); };
+                const hasI = () => { const p = getI(); return !!(p && p.dataset.type === RECIPES[st.idx].ing); };
+                const fit = (s, p) => { const pw = Math.max(24, +p.dataset.w || 48), ph = Math.max(24, +p.dataset.h || 48), sc = Math.min(1, 56 / Math.max(pw, ph)); p.style.left = `${Math.round((64 - pw) / 2)}px`; p.style.top = `${Math.round((64 - ph) / 2)}px`; p.style.transform = sc < 1 ? `scale(${sc.toFixed(3)})` : ''; };
+                const dropBack = p => {
+                    p.style.transform = '';
+                    if (window.BoothModules?.placePropSafely?.(p, ['counter-near'])) return;
+                    p.style.left = '0px'; p.style.top = '0px';
+                    document.getElementById('counter-near-surface')?.appendChild(p);
+                };
+
+                function draw() {
+                    const off = document.body.classList.contains('lights-off'), r = RECIPES[st.idx], ok = hasL() && hasI() && !st.brew && !off;
+                    ctx.clearRect(0, 0, 144, 192); ctx.fillStyle = '#14191f'; ctx.fillRect(18, 182, 18, 8); ctx.fillRect(108, 182, 18, 8);
+                    const g = ctx.createLinearGradient(8, 6, 136, 182); g.addColorStop(0, '#256ba8'); g.addColorStop(1, '#103454');
+                    ctx.fillStyle = g; ctx.strokeStyle = '#0c1117'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.roundRect(10, 6, 124, 176, [12, 12, 4, 4]); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = off ? '#7a3e14' : '#ff7f27'; ctx.fillRect(13, 14, 7, 164); ctx.fillRect(124, 14, 7, 164);
+                    ctx.fillStyle = off ? '#1b2229' : '#f5f7fa'; ctx.beginPath(); ctx.roundRect(24, 13, 96, 28, 5); ctx.fill(); ctx.stroke();
+                    if (!off) { ctx.fillStyle = '#ff7f27'; ctx.fillRect(25, 29, 94, 11); ctx.fillStyle = '#123859'; ctx.font = 'bold 9.5px Chakra Petch,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('WELLCHEERS', 72, 25); }
+                    ctx.fillStyle = off ? '#090d12' : '#0f1c29'; ctx.fillRect(24, 47, 64, 88); ctx.strokeStyle = '#8fa4b8'; ctx.lineWidth = 1.5; ctx.strokeRect(24, 47, 64, 88);
+                    const cols = [['#78a86b', '#e67e22', '#5dade2'], ['#f2f3f5', '#ff7f27', '#10ac84'], ['#ff7f27', '#5dade2', '#78a86b']];
+                    for (let row = 0; row < 3; row++) { ctx.fillStyle = '#3b4a59'; ctx.fillRect(26, 72 + row * 28, 60, 3); for (let c = 0; c < 3; c++) { ctx.fillStyle = off ? '#26303a' : cols[row][c]; ctx.beginPath(); ctx.roundRect(31 + c * 19, 54 + row * 28, 12, 17, 2); ctx.fill(); } }
+                    ctx.fillStyle = '#182430'; ctx.fillRect(93, 47, 27, 88); ctx.strokeRect(93, 47, 27, 88);
+                    ctx.fillStyle = off ? '#080b0e' : (st.brew ? '#4af626' : (ok ? '#ff9f43' : '#1e354a')); ctx.fillRect(97, 52, 19, 10);
+                    RECIPES.forEach((item, i) => { ctx.fillStyle = (i === st.idx && !off) ? item.col : '#2c3d4f'; ctx.fillRect(98, 66 + i * 11, 17, 7); });
+                    ctx.fillStyle = '#0d131a'; ctx.beginPath(); ctx.roundRect(24, 143, 96, 28, 4); ctx.fill(); ctx.strokeStyle = '#ff7f27'; ctx.stroke();
+                    if (!off && (st.brew || (st.outZ && st.outZ.querySelector('.stage-prop')))) { ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(58, 151, 28, 12, 3); ctx.fill(); }
+                }
+                function startBrew() {
+                    const r = RECIPES[st.idx];
+                    if (st.brew || document.body.classList.contains('lights-off') || !hasL() || !hasI()) {
+                        st.msg = `Нужно: ${r.liqName} (≥50 мл) + ${r.ingName}!`;
+                        window.BoothModules?.playTone('err'); st._sync?.(); return;
+                    }
+                    st.brew = true; st.prog = 0; st.msg = 'Идёт розлив...';
+                    window.BoothModules?.playTone('click'); draw(); st._sync?.();
+                }
+
+                function finishBrew() {
+                    st.brew = false; st.prog = 0;
+                    const r = RECIPES[st.idx], lp = getL(), ip = getI();
+                    if (!hasL() || !hasI()) { draw(); return; }
+                    if (!st.outZ) { window.BoothModules.openLazyMenu(menuId); window.BoothModules.closeLazyMenu(menuId); }
+                    st.outZ.classList.add('drop-zone');
+                    const sp = window.BoothModules.spawnProp(st.outZ.dataset.zone, r.out, 0, 0);
+                    st.outZ.classList.remove('drop-zone');
+                    if (!sp) { st.msg = 'Освободите лоток выдачи!'; window.BoothModules?.playTone('err'); draw(); return; }
+                    window.LootModule?.drainContainerLiquid(lp, 50); if (ip) ip.remove();
+                    st.msg = `Готово: ${r.title}!`; window.BoothModules?.playTone('ok'); draw(); st._sync?.();
+                }
+
+                window.BoothModules.registerLazyMenu(menuId, () => {
+                    const pop = mk('div', `left:${Math.min(1150, 260 + (instanceIndex - 1) * 40)}px;top:${Math.min(440, 280 + (instanceIndex - 1) * 30)}px;width:368px;height:375px;`, document.getElementById('booth-stage'), 'draggable-popup');
+                    const bar = mk('div', '', pop, 'popup-bar'); mk('span', '', bar).textContent = `WELLCHEERS #${instanceIndex}`;
+                    const xBtn = mk('button', '', bar, 'popup-x'); xBtn.textContent = '✕';
+                    const body = mk('div', 'flex:1;padding:10px;background:#121517;display:flex;flex-direction:column;justify-content:space-between;gap:8px;', pop);
+                    const sel = mk('select', 'width:100%;padding:7px;background:#221c18;border:1.5px solid #ff7f27;color:#ffd591;font:700 12.5px "Chakra Petch",sans-serif;border-radius:4px;', body);
+                    RECIPES.forEach((r, i) => { const o = mk('option', '', sel); o.value = i; o.textContent = `${r.title} (${r.liqName} + ${r.ingName})`; });
+                    const row = mk('div', 'display:flex;justify-content:space-around;align-items:center;background:#181c20;padding:8px;border:1px solid #3c434a;border-radius:4px;', body);
+                    const c1 = mk('div', 'text-align:center;', row), lt = mk('div', 'font:700 11px "Chakra Petch",sans-serif;color:#54a0ff;margin-bottom:4px;', c1);
+                    st.lSlot = mk('div', 'position:relative;width:64px;height:64px;margin:0 auto;background:#0d1114;border:1.5px dashed #54a0ff;border-radius:4px;', c1, 'drop-zone');
+                    st.lSlot.dataset.zone = `${uniqueId}-l`; st.lSlot.dataset.baseZw = '64'; st.lSlot.dataset.baseZh = '64';
+                    mk('div', 'font:700 20px sans-serif;color:#ff7f27;', row).textContent = '+';
+                    const c2 = mk('div', 'text-align:center;', row), it = mk('div', 'font:700 11px "Chakra Petch",sans-serif;color:#ffb44c;margin-bottom:4px;', c2);
+                    st.iSlot = mk('div', 'position:relative;width:64px;height:64px;margin:0 auto;background:#0d1114;border:1.5px dashed #ffb44c;border-radius:4px;', c2, 'drop-zone');
+                    st.iSlot.dataset.zone = `${uniqueId}-i`; st.iSlot.dataset.baseZw = '64'; st.iSlot.dataset.baseZh = '64';
+                    const status = mk('div', 'font:700 12px "Chakra Petch",sans-serif;color:#ffb44c;text-align:center;', body);
+                    const outBox = mk('div', '', body); mk('div', 'font:700 11px "Chakra Petch",sans-serif;color:#b8ad9e;margin-bottom:4px;', outBox).textContent = 'ЛОТОК ВЫДАЧИ:';
+                    st.outZ = mk('div', 'position:relative;width:336px;height:72px;border:1.5px solid #ff7f27;border-radius:3px;', outBox, 'popup-inner grid-drop-zone');
+                    st.outZ.dataset.zone = `${uniqueId}-o`; st.outZ.dataset.baseZw = '336'; st.outZ.dataset.baseZh = '72';
+                    const goBtn = mk('button', 'padding:8px;background:linear-gradient(180deg,#1e5f9e 0%,#123859 100%);border:1.5px solid #ff7f27;border-radius:4px;color:#fff;font:700 13px "Chakra Petch",sans-serif;cursor:pointer;', body); goBtn.textContent = '🥫 ПРИГОТОВИТЬ НАПИТОК';
+
+                    const sync = () => {
+                        const r = RECIPES[st.idx], enk = r.liq === 'enkephalin';
+                        sel.value = String(st.idx); lt.textContent = `${r.liqName.toUpperCase()} (≥50 МЛ)`;
+                        lt.style.color = st.lSlot.style.borderColor = enk ? '#4af626' : '#54a0ff';
+                        it.textContent = r.ingName.toUpperCase(); status.textContent = st.msg;
+                    };
+                    new MutationObserver(() => { Array.from(st.lSlot.querySelectorAll('.stage-prop')).forEach((p, k) => (k > 0 || p.dataset.isContainer !== '1' || p.dataset.liquidType !== RECIPES[st.idx].liq) ? dropBack(p) : fit(st.lSlot, p)); draw(); sync(); }).observe(st.lSlot, { childList: true });
+                    new MutationObserver(() => { Array.from(st.iSlot.querySelectorAll('.stage-prop')).forEach((p, k) => (k > 0 || p.dataset.type !== RECIPES[st.idx].ing) ? dropBack(p) : fit(st.iSlot, p)); draw(); sync(); }).observe(st.iSlot, { childList: true });
+                    [st.lSlot, st.iSlot].forEach(s => s.addEventListener('mousedown', e => { const p = e.target.closest('.stage-prop'); if (p) p.style.transform = ''; }, true));
+                    sel.addEventListener('change', () => { st.idx = +sel.value || 0; const r = RECIPES[st.idx], lp = getL(), ip = getI(); if (lp && lp.dataset.liquidType !== r.liq) dropBack(lp); if (ip && ip.dataset.type !== r.ing) dropBack(ip); draw(); sync(); });
+                    goBtn.addEventListener('click', startBrew); xBtn.addEventListener('click', () => { st.open = false; pop.classList.remove('open'); }); st._sync = sync;
+                    return { open() { st.open = true; sync(); pop.classList.add('open'); }, close() { st.open = false; pop.classList.remove('open'); } };
+                });
+
+                el._getContainedProps = () => [getL(), getI(), ...(st.outZ ? Array.from(st.outZ.querySelectorAll('.stage-prop')) : [])].filter(Boolean);
+                el._onDropOverModule = g => {
+                    if (!g || g.dataset.visitorStock === '1') return false;
+                    if (!st.lSlot) { window.BoothModules.openLazyMenu(menuId); window.BoothModules.closeLazyMenu(menuId); }
+                    if (g.dataset.isContainer === '1' && (g.dataset.liquidType === 'water' || g.dataset.liquidType === 'enkephalin') && !getL()) {
+                        const alt = RECIPES.findIndex(r => r.liq === g.dataset.liquidType); if (alt !== -1 && RECIPES[st.idx].liq !== g.dataset.liquidType) st.idx = alt;
+                        st.lSlot.appendChild(g); fit(st.lSlot, g); draw(); return true;
+                    }
+                    const m = RECIPES.findIndex(r => r.ing === g.dataset.type);
+                    if (m !== -1 && !getI()) { st.idx = m; st.iSlot.appendChild(g); fit(st.iSlot, g); draw(); return true; }
+                    return false;
+                };
+                el.addEventListener('click', () => { if (!document.body.classList.contains('module-edit-mode')) st.open ? window.BoothModules.closeLazyMenu(menuId) : window.BoothModules.openLazyMenu(menuId); });
+                el._onPack = () => { st.open = false; if (st.raf) { cancelAnimationFrame(st.raf); st.raf = null; } window.BoothModules.closeLazyMenu(menuId); };
+                el._onUnpack = () => { draw(); startLoop(); };
+                function startLoop() {
+                    if (st.raf) return; st.last = performance.now();
+                    const tick = now => { if (!el.isConnected) { st.raf = null; return; } const dt = Math.min(100, now - st.last); st.last = now; if (!document.hidden && !document.body.classList.contains('lights-off') && st.brew) { st.prog = Math.min(1, st.prog + dt / 1200); draw(); if (st._sync && st.open) st._sync(); if (st.prog >= 1) finishBrew(); } st.raf = requestAnimationFrame(tick); };
+                    st.raf = requestAnimationFrame(tick);
+                }
+                draw(); startLoop();
             }
         }
     ];
+
 
  
     const instanceCounters = Object.create(null);
