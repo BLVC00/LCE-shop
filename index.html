@@ -1615,7 +1615,86 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
         DOM.ahnTag.textContent = `${STATE.ahn} ₳`;
     }
 
+    function quickMoveProp(el, targetMode) {
+        if (!el || dragState || STATE.moduleEdit) return false;
+        const w = +el.dataset.w, h = +el.dataset.h;
+        const isVisitorStock = el.dataset.visitorStock === '1';
+
+        if (targetMode === 'showcase') {
+            if (isVisitorStock) {
+                playTone('err');
+                return false;
+            }
+            const showcases = Array.from(document.querySelectorAll('.showcase-inner.drop-zone'));
+            if (!showcases.length) {
+                playTone('err');
+                return false;
+            }
+            for (let i = 0; i < showcases.length; i++) {
+                const sc = showcases[i];
+                if (el.parentElement === sc) continue;
+                const pos = nearestFree(sc, el, 0, 0, w, h);
+                if (pos) {
+                    el.style.left = `${pos.x}px`;
+                    el.style.top = `${pos.y}px`;
+                    el.style.zIndex = `${++STATE.zOrder}`;
+                    sc.appendChild(el);
+                    playTone('drop');
+                    return true;
+                }
+            }
+            playTone('err');
+            return false;
+        }
+
+        if (targetMode === 'shelf') {
+            if (isVisitorStock) {
+                playTone('err');
+                return false;
+            }
+            const shelves = Array.from(document.querySelectorAll('.cabinet-shelf-zone.drop-zone'));
+            if (!shelves.length) {
+                playTone('err');
+                return false;
+            }
+            for (let i = 0; i < shelves.length; i++) {
+                const sh = shelves[i];
+                if (el.parentElement === sh) continue;
+                const pos = nearestFree(sh, el, 0, 0, w, h);
+                if (pos) {
+                    el.style.left = `${pos.x}px`;
+                    el.style.top = `${pos.y}px`;
+                    el.style.zIndex = `${++STATE.zOrder}`;
+                    sh.appendChild(el);
+                    playTone('drop');
+                    return true;
+                }
+            }
+            playTone('err');
+            return false;
+        }
+
+        if (targetMode === 'counter') {
+            if (el.parentElement === DOM.counterNear) return false;
+            const pos = nearestFree(DOM.counterNear, el, 0, 0, w, h);
+            if (pos) {
+                el.style.left = `${pos.x}px`;
+                el.style.top = `${pos.y}px`;
+                el.style.zIndex = `${++STATE.zOrder}`;
+                DOM.counterNear.appendChild(el);
+                playTone('drop');
+                return true;
+            }
+            playTone('err');
+            return false;
+        }
+        return false;
+    }
+
+
+
     function bindEvents() {
+
         window.addEventListener('resize', updateStageScale);
         document.addEventListener('mouseleave', hideTooltip);
         document.addEventListener('visibilitychange', () => {
@@ -1633,9 +1712,18 @@ body.is-dragging .popup-inner{background-image:linear-gradient(to right,rgba(74,
             if (e.button !== 0) return;
             const p = e.target.closest('.stage-prop');
             if (p) {
+                if (!STATE.moduleEdit && (e.shiftKey || e.altKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    hideTooltip();
+                    quickMoveProp(p, e.shiftKey ? 'showcase' : (e.ctrlKey ? 'shelf' : 'counter'));
+                    return;
+                }
                 if (STATE.moduleEdit && p.dataset.packedModule) return startDrag('unpack', p, e.clientX, e.clientY);
+
                 if (!STATE.moduleEdit) return startDrag('prop', p, e.clientX, e.clientY);
             }
+
             const m = e.target.closest('.booth-module');
             if (m && STATE.moduleEdit) return startDrag('mod', m, e.clientX, e.clientY);
             const pb = e.target.closest('.popup-bar');
