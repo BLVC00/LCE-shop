@@ -1729,6 +1729,50 @@ window.LootModule = (() => {
         chip_ammo_pack: 1800,
         chip_fixer_suit_corp: 2000
     };
+    function drawSodaCan(c, bodyCol, stripeCol, accentCol, labelText, fizzCol = null) {
+        c.strokeStyle = '#0c0e10';
+        c.lineWidth = 2.6;
+        c.lineJoin = 'round';
+
+        c.fillStyle = '#b0bac2';
+        c.beginPath();
+        c.roundRect(14, 14, 44, 8, 3);
+        c.fill();
+        c.stroke();
+
+        c.beginPath();
+        c.roundRect(14, 78, 44, 8, 3);
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = bodyCol;
+        c.fillRect(12, 20, 48, 60);
+        c.strokeRect(12, 20, 48, 60);
+
+        c.fillStyle = stripeCol;
+        c.beginPath();
+        c.moveTo(12, 36);
+        c.quadraticCurveTo(36, 28, 60, 38);
+        c.lineTo(60, 62);
+        c.quadraticCurveTo(36, 70, 12, 60);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = accentCol;
+        c.font = 'bold 10.5px Share Tech Mono, monospace';
+        c.textAlign = 'center';
+        c.fillText(labelText, 36, 53);
+
+        if (fizzCol) {
+            c.fillStyle = fizzCol;
+            [[24, 9, 2.5], [36, 6, 3], [46, 10, 2]].forEach(([bx, by, br]) => {
+                c.beginPath();
+                c.arc(bx, by, br, 0, Math.PI * 2);
+                c.fill();
+            });
+        }
+    }
 
     // =========================================================================
     // 5. РЕЕСТР ВСЕХ ПРЕДМЕТОВ ЛУТА (СБАЛАНСИРОВАНО ПО ТИРАМ И ПЕРЕРАБОТКЕ)
@@ -2010,7 +2054,50 @@ window.LootModule = (() => {
             [ITEM_TAGS.MATERIALS, ITEM_TAGS.HOUSEHOLD],
             () => makeSprite(144, 96, c => drawFabricRoll(c, '#5c4632', '#876749', '#b58d67', '#e6cfa8', false))
         ),
-
+        // --- Напитки Города (создаются в Диспенсере напитков) ---
+        // --- Напитки Города (создаются в автомате WellCheers) ---
+        drink_herbal_brew: makeLootItemDef(
+            'Травяной отвар Переулков',
+            'Успокаивающий настой из натуральных волокон и очищенной воды. Популярен в бедных кварталах.',
+            80, 24, 48,
+            [ITEM_TAGS.FOOD, ITEM_TAGS.MEDICINE],
+            () => makeSprite(72, 96, c => drawSodaCan(c, '#3d5c43', '#78a86b', '#f2ece1', 'HERB', '#b8e6b0'))
+        ),
+        drink_alley_tonic: makeLootItemDef(
+            'Синтез-тоник Переулков',
+            'Дешёвый уличный энергетик на основе простейшего стимулятора. Быстро снимает усталость.',
+            90, 24, 48,
+            [ITEM_TAGS.FOOD, ITEM_TAGS.ENERGY],
+            () => makeSprite(72, 96, c => drawSodaCan(c, '#3b281c', '#e67e22', '#fff0d4', 'TONIC', '#f39c12'))
+        ),
+        drink_office_raf: makeLootItemDef(
+            'Бодрящий раф Офиса',
+            'Крепкий тонизирующий напиток для Фиксеров на ночных дежурствах.',
+            210, 24, 48,
+            [ITEM_TAGS.FOOD, ITEM_TAGS.ENERGY, ITEM_TAGS.MEDICINE],
+            () => makeSprite(72, 96, c => drawSodaCan(c, '#4a3525', '#5dade2', '#ffffff', 'RAF', '#a3d8ff'))
+        ),
+        drink_canned_experience: makeLootItemDef(
+            'Консервированный опыт (N-Корп)',
+            'Стерильная банка с синтезированным переживанием из уличных автоматов Района 14. Передаёт чужой вкус, эмоцию или миг.',
+            265, 24, 48,
+            [ITEM_TAGS.FOOD, ITEM_TAGS.LUXURY, ITEM_TAGS.ANOMALOUS],
+            () => makeSprite(72, 96, c => drawSodaCan(c, '#f2f3f5', '#a82424', '#d9a73e', 'N-EXP', '#ffffff'))
+        ),
+        drink_shrimp_soda: makeLootItemDef(
+            'Креветочная сода «WellCheers»',
+            'Легендарная морская содовая в сине-оранжевой банке. Навевает шум прибоя и далёких рыболовных судов.',
+            440, 24, 48,
+            [ITEM_TAGS.FOOD, ITEM_TAGS.ANOMALOUS, ITEM_TAGS.EGO],
+            () => makeSprite(72, 96, c => drawSodaCan(c, '#1e5f9e', '#ff7f27', '#ffffff', 'SHRIMP', '#74b9ff'))
+        ),
+        drink_kcorp_elixir: makeLootItemDef(
+            'Ампула-эликсир «K-Корп»',
+            'Элитный регенерационный напиток на базе ампулы Крыла K и чистого Энкифалина.',
+            550, 24, 48,
+            [ITEM_TAGS.FOOD, ITEM_TAGS.MEDICINE, ITEM_TAGS.LUXURY],
+            () => makeSprite(72, 96, c => drawSodaCan(c, '#dfe6e9', '#10ac84', '#14171a', 'K-ELX', '#55efc4'))
+        ),
 
 
         // =====================================================================
