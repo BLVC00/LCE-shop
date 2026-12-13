@@ -31,9 +31,9 @@ window.LootModule = (() => {
         [ITEM_TAGS.LUXURY]: { color: '#ffd32a', bg: 'rgba(255, 211, 42, 0.18)', border: '#ffd32a' },
         [ITEM_TAGS.EGO]: { color: '#ff4757', bg: 'rgba(255, 71, 87, 0.2)', border: '#ff4757' },
         [ITEM_TAGS.EPOS]: { color: '#1dd1a1', bg: 'rgba(29, 209, 161, 0.18)', border: '#1dd1a1' },
-    [ITEM_TAGS.ANOMALOUS]: { color: '#c56cf0', bg: 'rgba(197, 108, 240, 0.2)', border: '#c56cf0' },
-    'всё': { color: '#ff3b30', bg: 'rgba(255, 59, 48, 0.22)', border: '#ff3b30' }
-};
+        [ITEM_TAGS.ANOMALOUS]: { color: '#c56cf0', bg: 'rgba(197, 108, 240, 0.2)', border: '#c56cf0' },
+        'всё': { color: '#ff3b30', bg: 'rgba(255, 59, 48, 0.22)', border: '#ff3b30' }
+    };
 
     const ALL_TAG_LIST = Object.values(ITEM_TAGS);
 
@@ -43,7 +43,8 @@ window.LootModule = (() => {
             name: 'Энкифалин',
             stamp: 'ENKEPHALIN',
             tag: ITEM_TAGS.ENERGY,
-            pricePerMl: 1.5,
+            // 50 мл (выход из 1 куска Странного мяса за 55 ₳) = 70 ₳ (1.4 ₳/мл)
+            pricePerMl: 1.4,
             colorTop: '#58f288',
             colorMid: '#1ec85c',
             colorBottom: '#0d7a36',
@@ -54,7 +55,7 @@ window.LootModule = (() => {
             name: 'Вода',
             stamp: 'WATER',
             tag: ITEM_TAGS.WATER,
-            pricePerMl: 0.1,
+            pricePerMl: 0.12,
             colorTop: '#7cc8ff',
             colorMid: '#3498db',
             colorBottom: '#1c5a8a',
@@ -81,7 +82,7 @@ window.LootModule = (() => {
             cw: 144,
             ch: 144,
             maxMl: 150,
-            emptyBasePrice: 28,
+            emptyBasePrice: 30,
             pourRateMlPerSec: 110,
             quickStepMl: 25
         },
@@ -92,10 +93,33 @@ window.LootModule = (() => {
             cw: 192,
             ch: 192,
             maxMl: 300,
-            emptyBasePrice: 50,
+            emptyBasePrice: 55,
             pourRateMlPerSec: 220,
             quickStepMl: 50
+        },
+        bidon: {
+            key: 'bidon',
+            w: 72,
+            h: 96,
+            cw: 192,
+            ch: 240,
+            maxMl: 600,
+            emptyBasePrice: 95,
+            pourRateMlPerSec: 360,
+            quickStepMl: 100
+        },
+        cistern: {
+            key: 'cistern',
+            w: 96,
+            h: 96,
+            cw: 240,
+            ch: 288,
+            maxMl: 1000,
+            emptyBasePrice: 150,
+            pourRateMlPerSec: 550,
+            quickStepMl: 200
         }
+
     };
 
     // =========================================================================
@@ -252,13 +276,22 @@ window.LootModule = (() => {
         const sizeNames = {
             small: 'малая капсула',
             medium: 'средняя капсула',
-            large: 'кубическая канистра'
+            large: 'кубическая канистра',
+            bidon: 'бидон',
+            cistern: 'цистерна'
+        };
+        const emptyTitles = {
+            small: 'Пустая малая капсула',
+            medium: 'Пустая средняя капсула',
+            large: 'Пустая кубическая канистра',
+            bidon: 'Пустой бидон',
+            cistern: 'Пустая цистерна'
         };
         const sizeName = sizeNames[st.sizeKey] || 'капсула';
         const liqInfo = st.liquidType ? LIQUIDS[st.liquidType] : null;
         const title = liqInfo && st.ml > 0
             ? `${liqInfo.name} (${sizeName})`
-            : `Пустая ${sizeName}`;
+            : (emptyTitles[st.sizeKey] || `Пустая ${sizeName}`);
         el.dataset.tip = title;
 
         const priceInfo = calculateElementPrice(el);
@@ -271,7 +304,6 @@ window.LootModule = (() => {
         el.dataset.tipSub = `${formatTagsLine(activeTags)}\n${plainBody}`;
         el.dataset.tipHtml = buildTooltipHtml(activeTags, plainBody);
     }
-
 
     function transferExactMl(srcEl, dstEl, requestedMl) {
         const src = getContainerState(srcEl);
@@ -302,6 +334,8 @@ window.LootModule = (() => {
 
         syncContainerVisuals(srcEl, src);
         syncContainerVisuals(dstEl, dst);
+        notifyRecyclerChanged(srcEl);
+        notifyRecyclerChanged(dstEl);
         return actualTransfer;
     }
 
@@ -319,6 +353,7 @@ window.LootModule = (() => {
         st.ml += delta;
         st.liquidType = liquidKey;
         syncContainerVisuals(el, st);
+        notifyRecyclerChanged(el);
         return delta;
     }
 
@@ -336,6 +371,7 @@ window.LootModule = (() => {
             st.liquidType = null;
         }
         syncContainerVisuals(el, st);
+        notifyRecyclerChanged(el);
         return delta;
     }
 
@@ -390,13 +426,109 @@ window.LootModule = (() => {
 
         const def = LOOT_ITEMS[type];
         if (!def) return { valid: false, basePrice: 0, currentPrice: 0 };
-        const basePrice = Math.max(1, Math.round(Number(def.basePrice) || 1));
+        const customBase = Number(el.dataset.customBasePrice);
+        let basePrice;
+        if (Number.isFinite(customBase) && customBase > 0) {
+            basePrice = Math.round(customBase);
+        } else {
+            const st = ITEM_COMBAT_STATS[type];
+            const isGear = st && (st.kind === 'armor' || st.kind === 'weapon');
+            const weightPenalty = (isGear && st.weight) ? Math.round(st.weight * 3) : 0;
+            basePrice = Math.max(1, Math.round((Number(def.basePrice) || 1) - weightPenalty));
+        }
         return {
             valid: true,
             basePrice,
             currentPrice: applyPriceModifier(basePrice, modPct)
         };
+
     }
+
+    const ITEM_COMBAT_STATS = {
+        // --- Материалы: прочность, пластичность, вес, проводимость ---
+        junk_low: { kind: 'material', durability: 4, plasticity: 3, weight: 5, conductivity: 3, mult: 0.75 },
+        junk_mid: { kind: 'material', durability: 6, plasticity: 5, weight: 4, conductivity: 5, mult: 1.0 },
+        junk_high: { kind: 'material', durability: 9, plasticity: 7, weight: 3.5, conductivity: 7, mult: 1.35 },
+        junk_corp: { kind: 'material', durability: 12, plasticity: 10, weight: 3, conductivity: 10, mult: 1.75 },
+
+        plastic_waste_low: { kind: 'material', durability: 4, plasticity: 7, weight: 2, conductivity: 1, mult: 0.8 },
+        plastic_waste_mid: { kind: 'material', durability: 6, plasticity: 10, weight: 1.8, conductivity: 1, mult: 1.05 },
+        plastic_waste_high: { kind: 'material', durability: 9, plasticity: 14, weight: 1.5, conductivity: 2, mult: 1.4 },
+        plastic_waste_corp: { kind: 'material', durability: 13, plasticity: 18, weight: 1.2, conductivity: 2, mult: 1.85 },
+
+        wiring_low: { kind: 'material', durability: 3, plasticity: 6, weight: 2, conductivity: 8, mult: 0.8 },
+        wiring_mid: { kind: 'material', durability: 5, plasticity: 8, weight: 2, conductivity: 12, mult: 1.05 },
+        wiring_high: { kind: 'material', durability: 7, plasticity: 11, weight: 1.5, conductivity: 17, mult: 1.4 },
+        wiring_corp: { kind: 'material', durability: 10, plasticity: 14, weight: 1, conductivity: 24, mult: 1.85 },
+
+        scrap_metal_low: { kind: 'material', durability: 7, plasticity: 2, weight: 8, conductivity: 4, mult: 0.8 },
+        scrap_metal_mid: { kind: 'material', durability: 11, plasticity: 3, weight: 7, conductivity: 6, mult: 1.05 },
+        scrap_metal_high: { kind: 'material', durability: 16, plasticity: 5, weight: 6, conductivity: 9, mult: 1.4 },
+        scrap_metal_corp: { kind: 'material', durability: 22, plasticity: 7, weight: 5, conductivity: 13, mult: 1.85 },
+
+        ego_material: { kind: 'material', durability: 18, plasticity: 16, weight: 2, conductivity: 20, mult: 1.75 },
+        cheap_fabric: { kind: 'material', durability: 3, plasticity: 8, weight: 1.6, conductivity: 1, mult: 0.75 },
+        natural_fabric: { kind: 'material', durability: 6, plasticity: 13, weight: 1.3, conductivity: 2, mult: 1.0 },
+        strange_fabric: { kind: 'material', durability: 12, plasticity: 19, weight: 1, conductivity: 14, mult: 1.45 },
+
+        // --- Детали для брони: сопротивление, вес, стиль, удобство, макс. прочность ---
+        part_armor_lining: { kind: 'armor_part', resistance: 9, weight: 2.8, style: 6, convenience: 8, maxDurability: 55, mult: 1.0 },
+
+        // --- Детали для оружия: сила атаки, стиль, эргономичность, комфорт, макс. прочность, вес ---
+        part_weapon_frame: { kind: 'weapon_part', attackPower: 12, style: 8, ergonomics: 9, comfort: 8, maxDurability: 85, weight: 4.5, mult: 1.1 },
+        part_ballistic_core: { kind: 'weapon_part', attackPower: 18, style: 11, ergonomics: 10, comfort: 9, maxDurability: 110, weight: 3.8, mult: 1.35 },
+
+         // --- Броня: сопротивление, вес, стиль, удобство, макс. прочность ---
+        fixer_coat_low: { kind: 'armor', resistance: 16, weight: 6.5, style: 10, convenience: 11, maxDurability: 110, mult: 0.9 },
+        fixer_coat_mid: { kind: 'armor', resistance: 34, weight: 5.8, style: 20, convenience: 17, maxDurability: 185, mult: 1.15 },
+        fixer_coat_high: { kind: 'armor', resistance: 62, weight: 4.4, style: 34, convenience: 26, maxDurability: 290, mult: 1.55 },
+        fixer_coat_corp: { kind: 'armor', resistance: 115, weight: 3.4, style: 52, convenience: 38, maxDurability: 450, mult: 1.95 },
+
+        // --- Оружие и боеприпасы: сила атаки, 1 вид урона, стиль, эргономичность, комфорт, макс. прочность, вес ---
+        // --- Оружие ближнего боя (Низкий тир) ---
+        weapon_bat: { kind: 'weapon', attackPower: 14, damageType: 'Дробящий', style: 8, ergonomics: 14, comfort: 13, maxDurability: 95, weight: 2.8, mult: 0.9 },
+        weapon_spear: { kind: 'weapon', attackPower: 16, damageType: 'Колющий', style: 10, ergonomics: 12, comfort: 11, maxDurability: 105, weight: 3.1, mult: 0.95 },
+        weapon_axe: { kind: 'weapon', attackPower: 18, damageType: 'Режущий', style: 11, ergonomics: 11, comfort: 10, maxDurability: 115, weight: 3.6, mult: 0.95 },
+
+        // --- Оружие ближнего боя (Средний тир) ---
+        weapon_stun_baton: { kind: 'weapon', attackPower: 25, damageType: 'Дробящий', style: 17, ergonomics: 18, comfort: 16, maxDurability: 155, weight: 2.4, mult: 1.3 },
+        weapon_mantis_blades: { kind: 'weapon', attackPower: 28, damageType: 'Колющий', style: 24, ergonomics: 21, comfort: 18, maxDurability: 165, weight: 2.2, mult: 1.4 },
+        weapon_kurokumo_katana: { kind: 'weapon', attackPower: 31, damageType: 'Режущий', style: 28, ergonomics: 22, comfort: 20, maxDurability: 185, weight: 2.5, mult: 1.45 },
+
+        // --- Стрелковое / Огнестрел ---
+        weapon_crossbow: { kind: 'weapon', attackPower: 20, damageType: 'Колющий', style: 13, ergonomics: 14, comfort: 13, maxDurability: 120, weight: 3.5, mult: 1.05 },
+        weapon_rifle: { kind: 'weapon', attackPower: 34, damageType: 'Колющий', style: 23, ergonomics: 19, comfort: 17, maxDurability: 190, weight: 4.3, mult: 1.45 },
+      
+        crafted_bolt_pack: {
+            kind: 'ammo', attackPower: 18, damageType: 'Колющий',
+            style: 9, ergonomics: 14, comfort: 13, maxDurability: 55, weight: 1.5, mult: 1.35
+        },
+        crafted_ammo_box: {
+            kind: 'ammo', attackPower: 32, damageType: 'Колющий',
+            style: 15, ergonomics: 16, comfort: 15, maxDurability: 70, weight: 1.8, mult: 1.7
+        }
+
+
+    };
+
+    const MATERIAL_STATS = ITEM_COMBAT_STATS;
+
+    function formatCombatStatsLine(st) {
+        if (!st) return '';
+        if (st.kind === 'material') {
+            return `Прочность: ${st.durability} | Пластичность: ${st.plasticity} | Вес: ${st.weight} кг | Проводимость: ${st.conductivity}`;
+        }
+        if (st.kind === 'armor_part' || st.kind === 'armor') {
+            const pref = st.kind === 'armor_part' ? '+' : '';
+            return `Сопротивление: ${pref}${st.resistance} | Вес: ${st.weight} кг | Стиль: ${st.style} | Удобство: ${st.convenience} | Макс. прочность: ${st.maxDurability}`;
+        }
+        if (st.kind === 'weapon_part') {
+            return `Сила атаки: +${st.attackPower} | Стиль: ${st.style} | Эргономичность: ${st.ergonomics} | Комфорт: ${st.comfort} | Макс. прочность: ${st.maxDurability} | Вес: ${st.weight} кг`;
+        }
+        const dmgType = st.damageType || 'Дробящий';
+        return `Сила атаки: ${st.attackPower} (${dmgType}) | Стиль: ${st.style} | Эргономичность: ${st.ergonomics} | Комфорт: ${st.comfort} | Макс. прочность: ${st.maxDurability} | Вес: ${st.weight} кг`;
+    }
+
 
     function buildDynamicPriceLines(el, basePrice, currentPrice) {
         const modPct = getPriceModifierPercent(el);
@@ -420,7 +552,7 @@ window.LootModule = (() => {
         return `База: ${basePrice} ₳ | Цена: ${currentPrice} ₳${modText}`;
     }
 
-    function refreshElementTooltip(el) {
+      function refreshElementTooltip(el) {
         if (!el) return;
         if (el.dataset.isContainer === '1') {
             const st = getContainerState(el);
@@ -443,11 +575,20 @@ window.LootModule = (() => {
         if (def && info.valid) {
             const tagsLine = formatTagsLine(def.tags);
             const priceLines = buildDynamicPriceLines(el, info.basePrice, info.currentPrice);
-            const body = `${def.desc}\n${priceLines}`;
+            let parsedStats = null;
+            if (el.dataset.partStats) {
+                try { parsedStats = JSON.parse(el.dataset.partStats); } catch (_) {}
+            }
+            const activeStats = parsedStats || ITEM_COMBAT_STATS[el.dataset.type] || null;
+            const statsLine = activeStats ? `\n${formatCombatStatsLine(activeStats)}` : '';
+            const body = `${def.desc}${statsLine}\n${priceLines}`;
             el.dataset.tipSub = `${tagsLine ? tagsLine + '\n' : ''}${body}`;
             el.dataset.tipHtml = buildTooltipHtml(def.tags, body);
         }
     }
+
+
+    
 
     function setItemPriceModifier(el, modPct) {
         if (!el) return;
@@ -455,9 +596,8 @@ window.LootModule = (() => {
         refreshElementTooltip(el);
     }
 
-
     // =========================================================================
-    // 4. ОТРИСОВКА КАПСУЛ (1x3 МАЛАЯ, КРУГЛАЯ СРЕДНЯЯ, КУБИЧЕСКАЯ КАНИСТРА 4x4) И ПРЕДМЕТОВ
+    // 4. ОТРИСОВКА КАПСУЛ, БИДОНА, ЦИСТЕРНЫ И ПРЕДМЕТОВ
     // =========================================================================
     function makeSprite(w, h, fn) {
         const c = document.createElement('canvas');
@@ -501,7 +641,6 @@ window.LootModule = (() => {
         c.restore();
     }
 
-    // Малая капсула 1x3 (48x144 canvas -> 24x72 px на сетке)
     function drawSmallCapsule(c, liq, fillRatio) {
         c.fillStyle = '#a3a8ab';
         c.strokeStyle = '#14100c';
@@ -554,7 +693,6 @@ window.LootModule = (() => {
         c.strokeRect(gx, gy, gw, gh);
     }
 
-    // Средняя капсула 3x3 (144x144 canvas -> 72x72 px на сетке)
     function drawMediumCapsule(c, liq, fillRatio) {
         const cx = 72, cy = 72;
 
@@ -636,7 +774,6 @@ window.LootModule = (() => {
         c.stroke();
     }
 
-    // Кубическая канистра 4x4 (192x192 canvas -> 96x96 px на сетке)
     function drawLargeCapsule(c, liq, fillRatio) {
         c.strokeStyle = '#14100c';
         c.lineWidth = 3.5;
@@ -729,10 +866,251 @@ window.LootModule = (() => {
         });
     }
 
+    // Бидон 600 мл (192x240 canvas -> 96x120 px) — футуристический ребристый баллон высокого давления со скошенным плечом и двойной шкалой
+    function drawBidonCapsule(c, liq, fillRatio) {
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 3.2;
+        c.lineJoin = 'round';
+
+        c.fillStyle = '#a3a8ab';
+        c.beginPath();
+        c.roundRect(58, 10, 76, 18, 4);
+        c.fill();
+        c.stroke();
+        for (let vx = 68; vx <= 124; vx += 14) {
+            c.beginPath();
+            c.moveTo(vx, 10);
+            c.lineTo(vx, 28);
+            c.stroke();
+        }
+
+        c.fillStyle = '#cf3f27';
+        c.fillRect(68, 28, 56, 12);
+        c.strokeRect(68, 28, 56, 12);
+
+        function traceFuturisticCylinder(inset) {
+            const l = 20 + inset, r = 172 - inset;
+            const t = 40 + inset, b = 228 - inset;
+            const sh = 24;
+            c.beginPath();
+            c.moveTo(l + sh + 12, t);
+            c.lineTo(r - sh - 12, t);
+            c.lineTo(r, t + sh);
+            c.lineTo(r, b - 14);
+            c.lineTo(r - 14, b);
+            c.lineTo(l + 14, b);
+            c.lineTo(l, b - 14);
+            c.lineTo(l, t + sh);
+            c.closePath();
+        }
+
+        c.fillStyle = '#14100c';
+        traceFuturisticCylinder(0);
+        c.fill();
+
+        c.fillStyle = '#f2e89d';
+        traceFuturisticCylinder(5);
+        c.fill();
+
+        c.save();
+        traceFuturisticCylinder(5);
+        c.clip();
+
+        c.fillStyle = '#dfd17c';
+        c.fillRect(142, 40, 32, 190);
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 2.2;
+        c.beginPath();
+        c.moveTo(142, 40);
+        c.lineTo(142, 228);
+        c.stroke();
+
+        c.fillStyle = '#8f5932';
+        for (let ry = 76; ry <= 164; ry += 22) {
+            c.fillRect(18, ry, 18, 12);
+            c.strokeRect(18, ry, 18, 12);
+            c.fillRect(156, ry, 18, 12);
+            c.strokeRect(156, ry, 18, 12);
+        }
+
+        c.fillStyle = '#8f5932';
+        c.fillRect(18, 198, 156, 32);
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 2.8;
+        c.strokeRect(18, 198, 156, 32);
+        c.restore();
+
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 3.2;
+        traceFuturisticCylinder(5);
+        c.stroke();
+
+        c.fillStyle = '#cf3f27';
+        c.beginPath();
+        c.roundRect(46, 56, 100, 134, 8);
+        c.fill();
+        c.stroke();
+
+        [56, 102].forEach((gx, idx) => {
+            const gy = 66, gw = 34, gh = 114;
+            c.fillStyle = '#111619';
+            c.fillRect(gx, gy, gw, gh);
+
+            if (liq && fillRatio > 0.005) {
+                const fh = Math.max(4, Math.round(gh * fillRatio));
+                const fy = gy + gh - fh;
+                const lg = c.createLinearGradient(0, fy, 0, gy + gh);
+                lg.addColorStop(0, liq.colorTop);
+                lg.addColorStop(0.5, liq.colorMid);
+                lg.addColorStop(1, liq.colorBottom);
+                c.fillStyle = lg;
+                c.fillRect(gx, fy, gw, fh);
+                drawLiquidBubbles(c, gx, fy, gw, fh, liq.colorTop, idx * 2 + 1);
+            }
+
+            c.strokeStyle = 'rgba(20, 16, 12, 0.65)';
+            c.lineWidth = 1.6;
+            for (let sy = gy + 22; sy < gy + gh; sy += 22) {
+                c.beginPath();
+                c.moveTo(gx, sy);
+                c.lineTo(gx + 10, sy);
+                c.stroke();
+            }
+
+            c.strokeStyle = '#14100c';
+            c.lineWidth = 2.4;
+            c.strokeRect(gx, gy, gw, gh);
+        });
+    }
+
+    // Цистерна 1000 мл (240x288 canvas -> 120x144 px) — футуристический двухсекционный энергоблок-резервуар Крыла
+    function drawCisternCapsule(c, liq, fillRatio) {
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 3.5;
+        c.lineJoin = 'round';
+
+        c.fillStyle = '#a3a8ab';
+        c.beginPath();
+        c.roundRect(38, 10, 164, 18, 5);
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = '#cf3f27';
+        c.fillRect(56, 14, 34, 14);
+        c.strokeRect(56, 14, 34, 14);
+        c.fillRect(150, 14, 34, 14);
+        c.strokeRect(150, 14, 34, 14);
+
+        function traceTechTank(inset) {
+            const l = 14 + inset, r = 226 - inset;
+            const t = 28 + inset, b = 274 - inset;
+            const ch = 22;
+            c.beginPath();
+            c.moveTo(l + ch, t);
+            c.lineTo(r - ch, t);
+            c.lineTo(r, t + ch);
+            c.lineTo(r, b - ch);
+            c.lineTo(r - ch, b);
+            c.lineTo(l + ch, b);
+            c.lineTo(l, b - ch);
+            c.lineTo(l, t + ch);
+            c.closePath();
+        }
+
+        c.fillStyle = '#14100c';
+        traceTechTank(0);
+        c.fill();
+
+        c.fillStyle = '#f2e89d';
+        traceTechTank(6);
+        c.fill();
+
+        c.save();
+        traceTechTank(6);
+        c.clip();
+
+        c.fillStyle = '#dfd17c';
+        c.fillRect(192, 28, 36, 248);
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.moveTo(192, 28);
+        c.lineTo(192, 274);
+        c.stroke();
+
+        c.fillStyle = '#8f5932';
+        c.fillRect(14, 236, 212, 40);
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 2.8;
+        c.strokeRect(14, 236, 212, 40);
+
+        c.fillStyle = '#14100c';
+        [44, 104, 164].forEach(vx => {
+            c.fillRect(vx, 248, 32, 12);
+        });
+
+        c.fillStyle = '#8f5932';
+        c.fillRect(113, 30, 14, 206);
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 2.6;
+        c.strokeRect(113, 30, 14, 206);
+        c.restore();
+
+        c.strokeStyle = '#14100c';
+        c.lineWidth = 3.5;
+        traceTechTank(6);
+        c.stroke();
+
+        [34, 134].forEach((bx, sideIdx) => {
+            c.fillStyle = '#cf3f27';
+            c.fillRect(bx + 29, 34, 14, 18);
+            c.strokeRect(bx + 29, 34, 14, 18);
+            c.fillRect(bx + 29, 216, 14, 20);
+            c.strokeRect(bx + 29, 216, 14, 20);
+
+            c.fillStyle = '#cf3f27';
+            c.beginPath();
+            c.roundRect(bx, 50, 72, 168, 8);
+            c.fill();
+            c.stroke();
+
+            const gx = bx + 9, gy = 60, gw = 54, gh = 148;
+            c.fillStyle = '#111619';
+            c.fillRect(gx, gy, gw, gh);
+
+            if (liq && fillRatio > 0.005) {
+                const fh = Math.max(5, Math.round(gh * fillRatio));
+                const fy = gy + gh - fh;
+                const lg = c.createLinearGradient(0, fy, 0, gy + gh);
+                lg.addColorStop(0, liq.colorTop);
+                lg.addColorStop(0.5, liq.colorMid);
+                lg.addColorStop(1, liq.colorBottom);
+                c.fillStyle = lg;
+                c.fillRect(gx, fy, gw, fh);
+                drawLiquidBubbles(c, gx, fy, gw, fh, liq.colorTop, sideIdx * 2 + 1);
+            }
+
+            c.fillStyle = '#cf3f27';
+            c.strokeStyle = '#14100c';
+            c.lineWidth = 2;
+            for (let seg = 1; seg <= 3; seg++) {
+                const barY = gy + Math.round((gh / 4) * seg) - 3;
+                c.fillRect(gx - 2, barY, gw + 4, 6);
+                c.strokeRect(gx - 2, barY, gw + 4, 6);
+            }
+
+            c.strokeStyle = '#14100c';
+            c.lineWidth = 2.6;
+            c.strokeRect(gx, gy, gw, gh);
+        });
+    }
+
     function drawCapsuleSprite(c, sizeKey, liquidType, fillRatio) {
         const liq = liquidType ? LIQUIDS[liquidType] : null;
         const clampedRatio = Math.max(0, Math.min(1, Number(fillRatio) || 0));
-        if (sizeKey === 'large') drawLargeCapsule(c, liq, clampedRatio);
+        if (sizeKey === 'cistern') drawCisternCapsule(c, liq, clampedRatio);
+        else if (sizeKey === 'bidon') drawBidonCapsule(c, liq, clampedRatio);
+        else if (sizeKey === 'large') drawLargeCapsule(c, liq, clampedRatio);
         else if (sizeKey === 'medium') drawMediumCapsule(c, liq, clampedRatio);
         else drawSmallCapsule(c, liq, clampedRatio);
     }
@@ -743,11 +1121,20 @@ window.LootModule = (() => {
         const sizeNames = {
             small: 'малая капсула',
             medium: 'средняя капсула',
-            large: 'кубическая канистра'
+            large: 'кубическая канистра',
+            bidon: 'бидон',
+            cistern: 'цистерна'
+        };
+        const emptyTitles = {
+            small: 'Пустая малая капсула',
+            medium: 'Пустая средняя капсула',
+            large: 'Пустая кубическая канистра',
+            bidon: 'Пустой бидон',
+            cistern: 'Пустая цистерна'
         };
         const title = liqInfo && initialMl > 0
             ? `${liqInfo.name} (${sizeNames[sizeKey]})`
-            : `Пустая ${sizeNames[sizeKey]}`;
+            : (emptyTitles[sizeKey] || `Пустая ${sizeNames[sizeKey]}`);
 
         const tags = computeContainerTags(liquidType, initialMl);
         const liquidCost = liqInfo ? Math.round(initialMl * liqInfo.pricePerMl) : 0;
@@ -773,7 +1160,6 @@ window.LootModule = (() => {
         };
     }
 
-    // --- Дешёвый стимулятор 1x2 (48x96 canvas -> 24x48 px на сетке) ---
     function drawCheapStimulator(c) {
         c.strokeStyle = '#0c0e10';
         c.lineWidth = 2.5;
@@ -810,7 +1196,6 @@ window.LootModule = (() => {
         c.stroke();
     }
 
-    // --- Стандартный стимулятор 1x3 (48x144 canvas -> 24x72 px на сетке) ---
     function drawStandardStimulator(c) {
         c.strokeStyle = '#0c0e10';
         c.lineWidth = 2.5;
@@ -853,7 +1238,6 @@ window.LootModule = (() => {
         c.stroke();
     }
 
-    // --- Стимулятор K-Корп 2x2 (96x96 canvas -> 48x48 px на сетке) ---
     function drawKCorpStimulator(c) {
         c.strokeStyle = '#0c0e10';
         c.lineWidth = 2.5;
@@ -904,7 +1288,6 @@ window.LootModule = (() => {
         c.stroke();
     }
 
-    // --- Катушка с проводом (72x48 px -> 144x96 canvas) ---
     function drawWireSpool(c, wireColor, wireHighlight, flangeColor, messy) {
         c.strokeStyle = '#0c0e10';
         c.lineWidth = 2.5;
@@ -974,7 +1357,6 @@ window.LootModule = (() => {
         c.stroke();
     }
 
-    // --- Куски металлолома (72x48 px -> 144x96 canvas) ---
     function drawMetalScrap(c, baseCol, lightCol, rustCol, style) {
         c.strokeStyle = '#0c0e10';
         c.lineWidth = 2.5;
@@ -1043,7 +1425,6 @@ window.LootModule = (() => {
         c.fill();
     }
 
-    // --- Пластиковый хлам (72x48 px -> 144x96 canvas) ---
     function drawPlasticScrap(c, primaryCol, secondaryCol, cracked) {
         c.strokeStyle = '#0c0e10';
         c.lineWidth = 2.5;
@@ -1099,7 +1480,6 @@ window.LootModule = (() => {
         c.stroke();
     }
 
-    // --- Технический мусор / хлам (72x48 px -> 144x96 canvas) ---
     function drawJunkPile(c, accentCol, metalCol) {
         c.strokeStyle = '#0c0e10';
         c.lineWidth = 2.5;
@@ -1165,25 +1545,215 @@ window.LootModule = (() => {
             render: renderFn
         };
     }
+    function drawRecipeChip(c, accentCol, codeText) {
+        c.strokeStyle = '#0c0e10';
+        c.lineWidth = 2.4;
+        c.fillStyle = '#1b2024';
+        c.beginPath();
+        c.roundRect(6, 6, 36, 36, 5);
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = '#c9923e';
+        for (let i = 11; i <= 33; i += 7) {
+            c.fillRect(i, 2, 3, 4);
+            c.fillRect(i, 42, 3, 4);
+            c.fillRect(2, i, 4, 3);
+            c.fillRect(42, i, 4, 3);
+        }
+
+        c.fillStyle = accentCol;
+        c.fillRect(10, 10, 28, 7);
+        c.fillStyle = '#111417';
+        c.font = 'bold 11px Share Tech Mono, monospace';
+        c.textAlign = 'center';
+        c.fillStyle = '#ebe0c9';
+        c.fillText(codeText, 24, 33);
+    }
+
+    function drawFixerCoat(c, mainCol, lightCol, trimCol) {
+        c.strokeStyle = '#0c0e10';
+        c.lineWidth = 3;
+        c.lineJoin = 'round';
+
+        c.fillStyle = mainCol;
+        c.beginPath();
+        c.moveTo(42, 18);
+        c.lineTo(102, 18);
+        c.lineTo(126, 52);
+        c.lineTo(116, 128);
+        c.lineTo(28, 128);
+        c.lineTo(18, 52);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = lightCol;
+        c.beginPath();
+        c.moveTo(52, 20);
+        c.lineTo(72, 54);
+        c.lineTo(92, 20);
+        c.lineTo(100, 36);
+        c.lineTo(72, 68);
+        c.lineTo(44, 36);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        c.strokeStyle = trimCol;
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(72, 66);
+        c.lineTo(72, 126);
+        c.moveTo(32, 118);
+        c.lineTo(112, 118);
+        c.stroke();
+
+        c.fillStyle = '#181c20';
+        c.fillRect(36, 78, 72, 11);
+        c.strokeStyle = trimCol;
+        c.strokeRect(64, 76, 16, 15);
+    }
+    function drawCraftedWeapon(c, kind) {
+        c.strokeStyle = '#0c0e10'; c.lineWidth = 2.6; c.lineJoin = 'round'; c.lineCap = 'round';
+        if (kind === 'bat') {
+            c.fillStyle = '#3b2416'; c.fillRect(14, 38, 46, 12); c.strokeRect(14, 38, 46, 12);
+            c.fillStyle = '#8c6239'; c.beginPath(); c.moveTo(58, 37); c.lineTo(174, 29); c.quadraticCurveTo(184, 44, 174, 59); c.lineTo(58, 51); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = '#b8251e'; c.fillRect(140, 31, 12, 26);
+        } else if (kind === 'spear') {
+            c.fillStyle = '#5c4028'; c.fillRect(12, 41, 134, 6); c.strokeRect(12, 41, 134, 6);
+            c.fillStyle = '#c9923e'; c.fillRect(138, 38, 12, 12); c.strokeRect(138, 38, 12, 12);
+            c.fillStyle = '#d8e0e6'; c.beginPath(); c.moveTo(150, 34); c.lineTo(184, 44); c.lineTo(150, 54); c.closePath(); c.fill(); c.stroke();
+        } else if (kind === 'axe') {
+            c.fillStyle = '#5c4028'; c.fillRect(14, 40, 158, 8); c.strokeRect(14, 40, 158, 8);
+            c.fillStyle = '#7f8c94'; c.beginPath(); c.moveTo(132, 40); c.lineTo(164, 16); c.quadraticCurveTo(178, 44, 164, 72); c.lineTo(132, 48); c.closePath(); c.fill(); c.stroke();
+            c.strokeStyle = '#e6eef2'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(162, 19); c.quadraticCurveTo(174, 44, 162, 69); c.stroke();
+        } else if (kind === 'stun_baton') {
+            c.fillStyle = '#252a30'; c.fillRect(14, 37, 52, 14); c.strokeRect(14, 37, 52, 14);
+            c.fillStyle = '#4ad4f6'; c.fillRect(66, 39, 108, 10); c.strokeRect(66, 39, 108, 10);
+            c.fillStyle = '#ffb44c'; [84, 114, 144].forEach(x => { c.fillRect(x, 36, 8, 16); c.strokeRect(x, 36, 8, 16); });
+        } else if (kind === 'mantis') {
+            c.fillStyle = '#2b3036'; c.fillRect(16, 36, 56, 16); c.strokeRect(16, 36, 56, 16);
+            c.fillStyle = '#c9923e'; c.fillRect(68, 34, 14, 20); c.strokeRect(68, 34, 14, 20);
+            c.fillStyle = '#ff6b81';
+            c.beginPath(); c.moveTo(82, 34); c.lineTo(182, 26); c.lineTo(154, 41); c.lineTo(82, 42); c.closePath(); c.fill(); c.stroke();
+            c.beginPath(); c.moveTo(82, 46); c.lineTo(154, 47); c.lineTo(182, 62); c.lineTo(82, 54); c.closePath(); c.fill(); c.stroke();
+        } else if (kind === 'katana') {
+            c.fillStyle = '#1f161a'; c.fillRect(14, 39, 44, 10); c.strokeRect(14, 39, 44, 10);
+            c.fillStyle = '#b8251e'; c.fillRect(58, 32, 8, 24); c.strokeRect(58, 32, 8, 24);
+            c.fillStyle = '#eef4f7'; c.beginPath(); c.moveTo(66, 39); c.quadraticCurveTo(130, 35, 184, 28); c.lineTo(176, 42); c.quadraticCurveTo(125, 46, 66, 48); c.closePath(); c.fill(); c.stroke();
+        } else if (kind === 'crossbow') {
+            c.fillStyle = '#5c4028'; c.fillRect(22, 40, 136, 10); c.strokeRect(22, 40, 136, 10);
+            c.strokeStyle = '#7f8c94'; c.lineWidth = 4; c.beginPath(); c.moveTo(138, 14); c.quadraticCurveTo(164, 45, 138, 76); c.stroke();
+            c.strokeStyle = '#d9cbb8'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(138, 14); c.lineTo(74, 45); c.lineTo(138, 76); c.stroke();
+        } else {
+            c.fillStyle = '#4a3222'; c.beginPath(); c.moveTo(14, 38); c.lineTo(66, 38); c.lineTo(66, 50); c.lineTo(24, 62); c.lineTo(14, 58); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = '#384047'; c.fillRect(64, 35, 62, 15); c.strokeRect(64, 35, 62, 15);
+            c.fillStyle = '#7f8c94'; c.fillRect(126, 38, 56, 7); c.strokeRect(126, 38, 56, 7);
+            c.fillStyle = '#c9923e'; c.fillRect(76, 26, 34, 7); c.strokeRect(76, 26, 34, 7);
+        }
+    }
+
+
+    function drawFabricRoll(c, bottomCol, midCol, topCol, stitchCol, patched = false) {
+        c.strokeStyle = '#0c0e10'; c.lineWidth = 2.8; c.lineJoin = 'round';
+        c.fillStyle = bottomCol;
+        c.beginPath(); c.moveTo(16, 66); c.lineTo(124, 62); c.lineTo(132, 76); c.lineTo(22, 80); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = midCol;
+        c.beginPath(); c.moveTo(20, 48); c.lineTo(128, 44); c.lineTo(122, 64); c.lineTo(14, 68); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = topCol;
+        c.beginPath();
+        c.moveTo(24, 24); c.quadraticCurveTo(72, 16, 122, 26);
+        c.lineTo(130, 48); c.quadraticCurveTo(72, 40, 18, 50); c.closePath(); c.fill(); c.stroke();
+        c.strokeStyle = stitchCol; c.lineWidth = 1.8; c.setLineDash([5, 4]);
+        c.beginPath(); c.moveTo(28, 34); c.quadraticCurveTo(72, 26, 118, 35); c.stroke();
+        c.setLineDash([]);
+        if (patched) {
+            c.fillStyle = midCol;
+            c.fillRect(58, 28, 22, 14);
+            c.strokeRect(58, 28, 22, 14);
+        }
+    }
+
+    function drawAmmoBox(c) {
+        c.strokeStyle = '#0c0e10';
+        c.lineWidth = 2.6;
+        c.fillStyle = '#3b4a36';
+        c.beginPath();
+        c.roundRect(14, 22, 68, 58, 5);
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = '#c9923e';
+        c.fillRect(14, 38, 68, 16);
+        c.strokeRect(14, 38, 68, 16);
+
+        for (let i = 0; i < 4; i++) {
+            const bx = 22 + i * 14;
+            c.fillStyle = '#d4a348';
+            c.fillRect(bx, 12, 9, 10);
+            c.strokeRect(bx, 12, 9, 10);
+            c.fillStyle = '#b85d19';
+            c.beginPath();
+            c.arc(bx + 4.5, 12, 4.5, Math.PI, 0);
+            c.fill();
+        }
+    }
+    function drawBoltPack(c) {
+        c.strokeStyle = '#0c0e10'; c.lineWidth = 2.6; c.lineJoin = 'round';
+        c.fillStyle = '#4a3222';
+        c.beginPath(); c.roundRect(16, 34, 64, 52, 6); c.fill(); c.stroke();
+        c.fillStyle = '#c9923e'; c.fillRect(16, 48, 64, 12); c.strokeRect(16, 48, 64, 12);
+        [28, 48, 68].forEach(bx => {
+            c.fillStyle = '#7f8c94'; c.fillRect(bx - 2, 16, 4, 20); c.strokeRect(bx - 2, 16, 4, 20);
+            c.fillStyle = '#dce3e8';
+            c.beginPath(); c.moveTo(bx - 6, 18); c.lineTo(bx, 6); c.lineTo(bx + 6, 18); c.closePath(); c.fill(); c.stroke();
+        });
+    }
+    const CHIP_SHOP_PRICES = {
+        chip_part_lining: 400,
+        chip_weapon_bat: 420,
+        chip_fixer_suit_low: 450,
+        chip_weapon_spear: 480,
+        chip_weapon_axe: 540,
+        chip_part_frame: 550,
+        chip_weapon_crossbow: 700,
+        chip_part_core: 800,
+        chip_fixer_suit_mid: 900,
+        chip_weapon_stun_baton: 950,
+        chip_weapon_mantis: 1100,
+        chip_bolt_pack: 1150,
+        chip_weapon_katana: 1250,
+        chip_weapon_rifle: 1450,
+        chip_fixer_suit_high: 1650,
+        chip_ammo_pack: 1800,
+        chip_fixer_suit_corp: 2000
+    };
 
     // =========================================================================
-    // 5. РЕЕСТР ВСЕХ ПРЕДМЕТОВ ЛУТА (С ТИПАМИ ТЕГОВ)
+    // 5. РЕЕСТР ВСЕХ ПРЕДМЕТОВ ЛУТА (СБАЛАНСИРОВАНО ПО ТИРАМ И ПЕРЕРАБОТКЕ)
     // =========================================================================
     const LOOT_ITEMS = {
-        // --- Капсулы: пустые = бытовые товары; с жидкостью = энергия / вода ---
+        // --- Ёмкости для жидкостей (50 / 150 / 300 / 600 / 1000 мл) ---
         small_capsule_empty: makeCapsuleDef('small', null, 0),
         medium_capsule_empty: makeCapsuleDef('medium', null, 0),
         large_capsule_empty: makeCapsuleDef('large', null, 0),
+        bidon_empty: makeCapsuleDef('bidon', null, 0),
+        cistern_empty: makeCapsuleDef('cistern', null, 0),
 
         enkephalin_capsule_small: makeCapsuleDef('small', 'enkephalin', 50),
         enkephalin_capsule_medium: makeCapsuleDef('medium', 'enkephalin', 150),
         enkephalin_capsule_large: makeCapsuleDef('large', 'enkephalin', 300),
+        enkephalin_bidon: makeCapsuleDef('bidon', 'enkephalin', 600),
+        enkephalin_cistern: makeCapsuleDef('cistern', 'enkephalin', 1000),
 
         water_capsule_small: makeCapsuleDef('small', 'water', 50),
         water_capsule_medium: makeCapsuleDef('medium', 'water', 150),
         water_capsule_large: makeCapsuleDef('large', 'water', 300),
+        water_bidon: makeCapsuleDef('bidon', 'water', 600),
+        water_cistern: makeCapsuleDef('cistern', 'water', 1000),
 
-        // --- Стимуляторы (Дешёвый 1x2, Стандартный 1x3, K-Корп 2x2) ---
+        // --- Стимуляторы (Т1 Переулки: 45 ₳ -> Т2 Корректировщики: 115 ₳ -> Т3 Крыло K: 260 ₳) ---
         cheap_stimulator: makeLootItemDef(
             'Дешёвый стимулятор',
             'Компактный тонизирующий автоинжектор из Переулков.',
@@ -1194,49 +1764,49 @@ window.LootModule = (() => {
         standard_stimulator: makeLootItemDef(
             'Стандартный стимулятор',
             'Надёжный медицинский стимулятор для Корректировщиков.',
-            110, 24, 72,
+            115, 24, 72,
             [ITEM_TAGS.MEDICINE],
             () => makeSprite(48, 144, drawStandardStimulator)
         ),
         combat_stimulator: makeLootItemDef(
             'Стимулятор K-Корп',
             'Фирменная регенерационная ампула Крыла K с высоким концентратом.',
-            240, 48, 48,
+            260, 48, 48,
             [ITEM_TAGS.MEDICINE],
             () => makeSprite(96, 96, drawKCorpStimulator)
         ),
 
-        // --- Катушки проводов (4 градации) ---
+        // --- Катушки проводов (16 -> 36 -> 80 -> 180 ₳) ---
         wiring_low: makeLootItemDef(
             'Катушка проводов (Низкая)',
             'Старая катушка со спутанным проводом и потёртой изоляцией.',
-            18, 72, 48,
+            16, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawWireSpool(c, '#636e72', '#95a5a6', '#4a3525', true))
         ),
         wiring_mid: makeLootItemDef(
             'Катушка проводов (Средняя)',
             'Катушка целого медного провода для бытовой и уличной техники.',
-            42, 72, 48,
+            36, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawWireSpool(c, '#b85d19', '#e67e22', '#5c4028', false))
         ),
         wiring_high: makeLootItemDef(
             'Катушка проводов (Высокая)',
             'Катушка экранированного силового кабеля повышенной проводимости.',
-            95, 72, 48,
+            80, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawWireSpool(c, '#c9923e', '#f1c40f', '#38424a', false))
         ),
         wiring_corp: makeLootItemDef(
             'Катушка проводов (Корпоративная)',
             'Катушка сверхпроводящего шлейфа стандарта Крыльев.',
-            210, 72, 48,
+            180, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawWireSpool(c, '#1e8449', '#2ecc71', '#22282e', false))
         ),
 
-        // --- Куски металлолома (4 градации) ---
+        // --- Куски металлолома (20 -> 45 -> 100 -> 220 ₳) ---
         scrap_metal_low: makeLootItemDef(
             'Куски металлолома (Низкий)',
             'Ржавые обрезки жести, труба и погнутые пластины.',
@@ -1247,85 +1817,292 @@ window.LootModule = (() => {
         scrap_metal_mid: makeLootItemDef(
             'Куски металлолома (Средний)',
             'Добротные стальные обрезки и детали механизмов.',
-            48, 72, 48,
+            45, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawMetalScrap(c, '#6c7780', '#95a5a6', '#5c4636', 'steel'))
         ),
         scrap_metal_high: makeLootItemDef(
             'Куски металлолома (Высокий)',
             'Легированные бронепластины и заготовки мастерских.',
-            105, 72, 48,
+            100, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawMetalScrap(c, '#3c5a73', '#5dade2', '#2c3e50', 'alloy'))
         ),
         scrap_metal_corp: makeLootItemDef(
             'Куски металлолома (Корпоративный)',
             'Сверхпрочные композитные пластины корпораций.',
-            230, 72, 48,
+            220, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawMetalScrap(c, '#4a355c', '#9b59b6', '#2c2238', 'alloy'))
         ),
 
-        // --- Пластиковый хлам (4 градации) ---
+        // --- Пластиковый хлам (12 -> 28 -> 62 -> 140 ₳) ---
         plastic_waste_low: makeLootItemDef(
             'Пластиковый хлам (Низкий)',
             'Треснувшие канистры и обломки дешёвого полимера.',
-            14, 72, 48,
+            12, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawPlasticScrap(c, '#7f8c8d', '#95a5a6', true))
         ),
         plastic_waste_mid: makeLootItemDef(
             'Пластиковый хлам (Средний)',
             'Плотные технические корпуса, трубки и ёмкости.',
-            35, 72, 48,
+            28, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawPlasticScrap(c, '#16a085', '#48c9b0', false))
         ),
         plastic_waste_high: makeLootItemDef(
             'Пластиковый хлам (Высокий)',
             'Обломки термостойкого промышленного поликарбоната.',
-            80, 72, 48,
+            62, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawPlasticScrap(c, '#d35400', '#f39c12', false))
         ),
         plastic_waste_corp: makeLootItemDef(
             'Пластиковый хлам (Корпоративный)',
             'Детали синтетического полимера закрытых лабораторий.',
-            175, 72, 48,
+            140, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawPlasticScrap(c, '#922b21', '#e74c3c', false))
         ),
 
-        // --- Технический мусор (4 градации) ---
+        // --- Технический мусор (8 -> 18 -> 40 -> 90 ₳) ---
         junk_low: makeLootItemDef(
             'Мусор (Низкий)',
             'Бесполезный хлам, шестерни и обрывки шлангов с обочины.',
-            6, 72, 48,
+            8, 72, 48,
             [ITEM_TAGS.MATERIALS, ITEM_TAGS.HOUSEHOLD],
             () => makeSprite(144, 96, c => drawJunkPile(c, '#4b555c', '#6c7780'))
         ),
         junk_mid: makeLootItemDef(
             'Мусор (Средний)',
             'Сломанные мелкие приборы и платы на разбор.',
-            16, 72, 48,
+            18, 72, 48,
             [ITEM_TAGS.MATERIALS, ITEM_TAGS.HOUSEHOLD],
             () => makeSprite(144, 96, c => drawJunkPile(c, '#2e6b5e', '#8c969e'))
         ),
         junk_high: makeLootItemDef(
             'Мусор (Высокий)',
             'Уцелевшие платы и узлы неизвестного оборудования.',
-            38, 72, 48,
+            40, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawJunkPile(c, '#b57b1b', '#b0bac2'))
         ),
         junk_corp: makeLootItemDef(
             'Мусор (Корпоративный)',
             'Списанные электронные блоки с маркировкой Крыла.',
-            85, 72, 48,
+            90, 72, 48,
             [ITEM_TAGS.MATERIALS],
             () => makeSprite(144, 96, c => drawJunkPile(c, '#1e828c', '#dce3e8'))
+        ),
+
+        // --- Аномальное сырьё и продукция переработчика ---
+        strange_meat: makeLootItemDef(
+            'Странное мясо',
+            'Комок сырого аномального фарша.',
+            55, 48, 48,
+            [ITEM_TAGS.ANOMALOUS, ITEM_TAGS.FOOD],
+            () => makeSprite(96, 96, c => {
+                c.strokeStyle = '#14080a';
+                c.lineWidth = 2.8;
+                c.lineJoin = 'round';
+                c.lineCap = 'round';
+
+                const baseGrad = c.createRadialGradient(46, 46, 8, 48, 52, 36);
+                baseGrad.addColorStop(0, '#c43b48');
+                baseGrad.addColorStop(0.65, '#8f1d28');
+                baseGrad.addColorStop(1, '#591017');
+                c.fillStyle = baseGrad;
+                c.beginPath();
+                c.moveTo(16, 62);
+                c.quadraticCurveTo(14, 34, 34, 24);
+                c.quadraticCurveTo(50, 16, 66, 26);
+                c.quadraticCurveTo(84, 38, 80, 62);
+                c.quadraticCurveTo(72, 78, 48, 78);
+                c.quadraticCurveTo(22, 78, 16, 62);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                const curls = [
+                    { x: 34, y: 36, r: 10, col: '#b8323e' },
+                    { x: 54, y: 34, r: 11, col: '#cc4452' },
+                    { x: 66, y: 48, r: 10, col: '#9e222e' },
+                    { x: 28, y: 52, r: 10, col: '#a82834' },
+                    { x: 46, y: 50, r: 12, col: '#d44c59' },
+                    { x: 38, y: 66, r: 9, col: '#941e29' },
+                    { x: 58, y: 64, r: 10, col: '#b5303c' }
+                ];
+                curls.forEach(item => {
+                    c.fillStyle = item.col;
+                    c.beginPath();
+                    c.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+                    c.fill();
+                    c.strokeStyle = '#3d0a0f';
+                    c.lineWidth = 2;
+                    c.beginPath();
+                    c.arc(item.x, item.y, item.r * 0.68, -0.4, 2.3);
+                    c.stroke();
+                });
+
+                c.fillStyle = '#f5c6c2';
+                [
+                    [31, 32, 2.4], [52, 29, 2.8], [44, 46, 2.5],
+                    [63, 45, 2.2], [26, 49, 2.0], [55, 61, 2.4], [36, 63, 2.0]
+                ].forEach(([fx, fy, fr]) => {
+                    c.beginPath();
+                    c.arc(fx, fy, fr, 0, Math.PI * 2);
+                    c.fill();
+                });
+            })
+        ),
+        ego_material: makeLootItemDef(
+            'E.G.O-материал',
+            'Кристаллизованная эссенция, выжатая из 2 комков Странного мяса.',
+            195, 48, 48,
+            [ITEM_TAGS.ANOMALOUS, ITEM_TAGS.MATERIALS],
+            () => makeSprite(96, 96, c => {
+                c.strokeStyle = '#0d090c'; c.lineWidth = 2.8;
+                c.fillStyle = '#241b22';
+                c.beginPath(); c.arc(48, 48, 34, 0, Math.PI * 2); c.fill(); c.stroke();
+                const g = c.createRadialGradient(48, 48, 4, 48, 48, 24);
+                g.addColorStop(0, '#ff7675'); g.addColorStop(0.5, '#d63031'); g.addColorStop(1, '#5e1118');
+                c.fillStyle = g;
+                c.beginPath(); c.arc(48, 48, 22, 0, Math.PI * 2); c.fill(); c.stroke();
+                c.strokeStyle = '#e1b12c'; c.lineWidth = 3;
+                c.beginPath(); c.arc(48, 48, 28, -0.6, 0.6); c.stroke();
+                c.beginPath(); c.arc(48, 48, 28, Math.PI - 0.6, Math.PI + 0.6); c.stroke();
+                c.fillStyle = '#12080a';
+                c.beginPath(); c.ellipse(48, 48, 4, 13, 0, 0, Math.PI * 2); c.fill();
+            })
+        ),
+        strange_fabric: makeLootItemDef(
+            'Странная ткань',
+            'Плотное аномальное полотно, сотканное из 2 комков Странного мяса.',
+            155, 72, 48,
+            [ITEM_TAGS.ANOMALOUS, ITEM_TAGS.MATERIALS],
+            () => makeSprite(144, 96, c => {
+                c.strokeStyle = '#0c0e10'; c.lineWidth = 2.8; c.lineJoin = 'round';
+                c.fillStyle = '#1e3740';
+                c.beginPath(); c.moveTo(16, 66); c.lineTo(124, 62); c.lineTo(132, 76); c.lineTo(22, 80); c.closePath(); c.fill(); c.stroke();
+                c.fillStyle = '#274954';
+                c.beginPath(); c.moveTo(20, 48); c.lineTo(128, 44); c.lineTo(122, 64); c.lineTo(14, 68); c.closePath(); c.fill(); c.stroke();
+                c.fillStyle = '#16a085';
+                c.beginPath();
+                c.moveTo(24, 24); c.quadraticCurveTo(72, 16, 122, 26);
+                c.lineTo(130, 48); c.quadraticCurveTo(72, 40, 18, 50); c.closePath(); c.fill(); c.stroke();
+                c.strokeStyle = '#7bed9f'; c.lineWidth = 1.8; c.setLineDash([5, 4]);
+                c.beginPath(); c.moveTo(28, 34); c.quadraticCurveTo(72, 26, 118, 35); c.stroke();
+                c.setLineDash([]);
+            })
+        ),
+        cheap_fabric: makeLootItemDef(
+            'Дешёвая ткань',
+            'Грубая синтетическая ветошь из Переулков с потёртыми швами.',
+            14, 72, 48,
+            [ITEM_TAGS.MATERIALS, ITEM_TAGS.HOUSEHOLD],
+            () => makeSprite(144, 96, c => drawFabricRoll(c, '#3d3935', '#5c554e', '#7a7167', '#a89f94', true))
+        ),
+        natural_fabric: makeLootItemDef(
+            'Натуральная ткань',
+            'Плотный хлопково-льняной отрез для добротной одежды и подкладок.',
+            42, 72, 48,
+            [ITEM_TAGS.MATERIALS, ITEM_TAGS.HOUSEHOLD],
+            () => makeSprite(144, 96, c => drawFabricRoll(c, '#5c4632', '#876749', '#b58d67', '#e6cfa8', false))
+        ),
+
+
+
+        // =====================================================================
+        // ЧИПЫ РЕЦЕПТОВ (1×1 КЛЕТКА): ДЕТАЛИ И МОДУЛЬНОЕ СНАРЯЖЕНИЕ
+        // =====================================================================
+        chip_part_lining: makeLootItemDef('Чип: Бронеподкладка', 'Схема [Этап 1]: базовый крой защитной подкладки (1×1). Цена у поставщиков: 400 ₳.', 50, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.ARMOR], () => makeSprite(48, 48, c => drawRecipeChip(c, '#4ad4f6', 'P-1'))),
+        chip_part_frame: makeLootItemDef('Чип: Оружейная рама', 'Схема [Этап 1]: силовой каркас для сборки оружия (1×1). Цена у поставщиков: 550 ₳.', 65, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#ffb44c', 'P-2'))),
+        chip_part_core: makeLootItemDef('Чип: Баллистический затвор', 'Схема [Этап 1]: ударно-спусковой узел для огнестрела (1×1). Цена у поставщиков: 800 ₳.', 90, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#ff6b81', 'P-3'))),
+
+        chip_fixer_suit_low: makeLootItemDef('Чип: Плащ Фиксера (Базовый)', 'Схема [Этап 2 • Низ]: стандартный плащ Фиксера (1×1). Цена у поставщиков: 450 ₳.', 55, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.ARMOR], () => makeSprite(48, 48, c => drawRecipeChip(c, '#747d8c', 'A-1'))),
+        chip_fixer_suit_mid: makeLootItemDef('Чип: Плащ Цвай', 'Схема [Этап 2 • Сред]: модульная броня Ассоциации Цвай (1×1). Цена у поставщиков: 900 ₳.', 100, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.ARMOR], () => makeSprite(48, 48, c => drawRecipeChip(c, '#3c5a73', 'A-2'))),
+        chip_fixer_suit_high: makeLootItemDef('Чип: Плащ Лю', 'Схема [Этап 2 • Выс]: термо-контурный плащ Ассоциации Лю (1×1). Цена у поставщиков: 1650 ₳.', 170, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.ARMOR, ITEM_TAGS.ANOMALOUS], () => makeSprite(48, 48, c => drawRecipeChip(c, '#b8251e', 'A-3'))),
+        chip_fixer_suit_corp: makeLootItemDef('Чип: Мундир Хана', 'Схема [Этап 2 • Корп]: элитный барьерный мундир Хана (1×1). Цена у поставщиков: 2000 ₳.', 200, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.ARMOR, ITEM_TAGS.EGO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#f2c14e', 'A-4'))),
+
+        chip_weapon_bat: makeLootItemDef('Чип: Бита', 'Схема [Этап 2 • Низ]: тяжёлая утяжелённая бита (1×1). Цена у поставщиков: 420 ₳.', 50, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#a88256', 'W-1'))),
+        chip_weapon_spear: makeLootItemDef('Чип: Копьё', 'Схема [Этап 2 • Низ]: длинное колющее копьё (1×1). Цена у поставщиков: 480 ₳.', 60, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#8fb1cc', 'W-2'))),
+        chip_weapon_axe: makeLootItemDef('Чип: Топор', 'Схема [Этап 2 • Низ]: боевой рубящий топор (1×1). Цена у поставщиков: 540 ₳.', 65, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#c9923e', 'W-3'))),
+        chip_weapon_crossbow: makeLootItemDef('Чип: Арбалет', 'Схема [Этап 2 • Низ]: стрелковый арбалет (1×1). Цена у поставщиков: 700 ₳.', 80, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#7f8c94', 'R-1'))),
+        chip_weapon_stun_baton: makeLootItemDef('Чип: Электродубинка', 'Схема [Этап 2 • Сред]: шоковая дубинка (1×1). Цена у поставщиков: 950 ₳.', 105, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#4ad4f6', 'W-4'))),
+        chip_weapon_mantis: makeLootItemDef('Чип: Клинки богомола', 'Схема [Этап 2 • Сред]: парные колющие клинки (1×1). Цена у поставщиков: 1100 ₳.', 120, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#ff6b81', 'W-5'))),
+        chip_weapon_katana: makeLootItemDef('Чип: Катана Куракумо', 'Схема [Этап 2 • Сред]: клинок синдиката Куракумо (1×1). Цена у поставщиков: 1250 ₳.', 135, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#b8251e', 'W-6'))),
+        chip_weapon_rifle: makeLootItemDef('Чип: Винтовка', 'Схема [Этап 2 • Сред]: нарезная боевая винтовка (1×1). Цена у поставщиков: 1450 ₳.', 150, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#ffb44c', 'R-2'))),
+
+        chip_bolt_pack: makeLootItemDef('Чип: Арбалетные болты', 'Схема [Этап 2 • Дефицит]: кованые болты с индукционным сердечником (1×1). Цена у поставщиков: 1150 ₳.', 125, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(48, 48, c => drawRecipeChip(c, '#4ad4f6', 'BLT'))),
+        chip_ammo_pack: makeLootItemDef('Чип: Винтовочные патроны', 'Схема [Этап 2 • Корп.]: бронебойно-аномальные боеприпасы (1×1). Цена у поставщиков: 1800 ₳.', 185, 24, 24, [ITEM_TAGS.MODULES, ITEM_TAGS.WEAPONS_AMMO, ITEM_TAGS.ANOMALOUS], () => makeSprite(48, 48, c => drawRecipeChip(c, '#ff4757', 'AMO'))),
+
+        // =====================================================================
+        // ЭТАП 1: КРАФТОВЫЕ ДЕТАЛИ (ПРОМЕЖУТОЧНЫЕ КОМПОНЕНТЫ)
+        // =====================================================================
+        part_armor_lining: makeLootItemDef('Бронеподкладка [Деталь]', 'Многослойная подкладка из полимера и проволоки для пошива плащей.', 42, 48, 48, [ITEM_TAGS.MATERIALS, ITEM_TAGS.ARMOR], () => makeSprite(96, 96, c => drawJunkPile(c, '#747d8c', '#c9923e'))),
+        part_weapon_frame: makeLootItemDef('Оружейная рама [Деталь]', 'Усиленный стальной каркас с проводкой для модульного оружия.', 115, 72, 48, [ITEM_TAGS.MATERIALS, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(144, 96, c => drawMetalScrap(c, '#3c5a73', '#8ab4d9', '#2c3e50', 'alloy'))),
+        part_ballistic_core: makeLootItemDef('Баллистический затвор [Деталь]', 'Прецизионный барабан и ствол высокого давления.', 175, 48, 48, [ITEM_TAGS.MATERIALS, ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(96, 96, c => drawJunkPile(c, '#3c5a73', '#dce3e8'))),
+
+
+         // =====================================================================
+        // ЭТАП 2: МОДУЛЬНАЯ БРОНЯ И ОРУЖИЕ (СО СВОИМИ СВОЙСТВАМИ И ЦЕНОЙ)
+        // =====================================================================
+        fixer_coat_low: makeLootItemDef(
+            'Плащ Фиксера (Серый • Базовый)',
+            '[Свойство: Карманы Офиса] Базовый защитный плащ из бронеподкладки и стальных вставок.',
+            95, 72, 72,
+            [ITEM_TAGS.ARMOR, ITEM_TAGS.HOUSEHOLD],
+            () => makeSprite(144, 144, c => drawFixerCoat(c, '#57606f', '#747d8c', '#c9923e'))
+        ),
+        fixer_coat_mid: makeLootItemDef(
+            'Модульный плащ Цвай (Синий)',
+            '[Свойство: Кевларовый демпфер] Модульная броня Ассоциации Цвай с поглощением ударов.',
+            185, 72, 72,
+            [ITEM_TAGS.ARMOR],
+            () => makeSprite(144, 144, c => drawFixerCoat(c, '#23354a', '#3c5a73', '#8ab4d9'))
+        ),
+        fixer_coat_high: makeLootItemDef(
+            'Модульный плащ Лю (Багровый)',
+            '[Свойство: Термо-контур E.G.O] Боевой модульный плащ с контуром рассеивания жара.',
+            560, 72, 72,
+            [ITEM_TAGS.ARMOR, ITEM_TAGS.ANOMALOUS],
+            () => makeSprite(144, 144, c => drawFixerCoat(c, '#8c1d16', '#b8251e', '#f2c14e'))
+        ),
+        fixer_coat_corp: makeLootItemDef(
+            'Модульный мундир Хана (Бело-золотой)',
+            '[Свойство: Барьерное поле Крыла] Элитный модульный мундир высшего ранга.',
+            860, 72, 72,
+            [ITEM_TAGS.ARMOR, ITEM_TAGS.LUXURY, ITEM_TAGS.EGO],
+            () => makeSprite(144, 144, c => drawFixerCoat(c, '#eae8e1', '#ffffff', '#d9a73e'))
+        ),
+        weapon_bat: makeLootItemDef('Бита', 'Армированная бита Переулков с металлической обмоткой.', 125, 96, 48, [ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(192, 96, c => drawCraftedWeapon(c, 'bat'))),
+        weapon_spear: makeLootItemDef('Копьё', 'Древковое копьё со стальным гранёным наконечником.', 140, 96, 48, [ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(192, 96, c => drawCraftedWeapon(c, 'spear'))),
+        weapon_axe: makeLootItemDef('Топор', 'Утяжелённый боевой топор для пробития плотной одежды.', 155, 96, 48, [ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(192, 96, c => drawCraftedWeapon(c, 'axe'))),
+        weapon_crossbow: makeLootItemDef('Арбалет', 'Бесшумный механический арбалет со стальной дугой.', 250, 96, 48, [ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(192, 96, c => drawCraftedWeapon(c, 'crossbow'))),
+        weapon_stun_baton: makeLootItemDef('Электродубинка', 'Дубинка с высоковольтным разрядником на ударной части.', 330, 96, 48, [ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(192, 96, c => drawCraftedWeapon(c, 'stun_baton'))),
+        weapon_mantis_blades: makeLootItemDef('Клинки богомола', 'Сдвоенные выдвижные клинки для стремительных выпадов.', 385, 96, 48, [ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(192, 96, c => drawCraftedWeapon(c, 'mantis'))),
+        weapon_kurokumo_katana: makeLootItemDef('Катана Куракумо', 'Изогнутый клинок в стиле клана Куракумо для глубоких разрезов.', 435, 96, 48, [ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(192, 96, c => drawCraftedWeapon(c, 'katana'))),
+        weapon_rifle: makeLootItemDef('Винтовка', 'Дальнобойная нарезная винтовка с оптическим прицелом.', 680, 96, 48, [ITEM_TAGS.WEAPONS_AMMO], () => makeSprite(192, 96, c => drawCraftedWeapon(c, 'rifle'))),
+        crafted_bolt_pack: makeLootItemDef(
+            'Арбалетные болты (10 шт.)',
+            '[Свойство: Индукционный наконечник] Дорогие утяжелённые болты для арбалетов Фиксеров.',
+            420, 48, 48,
+            [ITEM_TAGS.WEAPONS_AMMO],
+            () => makeSprite(96, 96, drawBoltPack)
+        ),
+        crafted_ammo_box: makeLootItemDef(
+            'Винтовочные патроны (12 шт.)',
+            '[Свойство: Аномальный сердечник] Дефицитные патроны Крыльев с запредельной пробивной силой.',
+            780, 48, 48,
+            [ITEM_TAGS.WEAPONS_AMMO, ITEM_TAGS.ANOMALOUS],
+            () => makeSprite(96, 96, drawAmmoBox)
         )
+
     };
+
+
+
 
     // =========================================================================
     // 6. АДАПТИВНАЯ СКОРОСТЬ ПЕРЕЛИВАНИЯ, АКТИВАЦИЯ ПО ДАБЛ-КЛИКУ И АВТОСЛИВ (0.5 СЕК)
@@ -1345,6 +2122,32 @@ window.LootModule = (() => {
 
     let hoverTargetEl = null;
     let hoverStartTs = 0;
+
+    function isFluidModule(el) {
+        if (!el) return false;
+        const defId = el.dataset.moduleDefId || '';
+        return defId === 'mod-faucet-1' || defId === 'mod-drain-1' || defId === 'mod-recycler-1';
+    }
+
+    function resolveRecyclerCapsule(el) {
+        if (!el) return null;
+        if (el.dataset.moduleDefId === 'mod-recycler-1' && typeof el._getInsertedCapsule === 'function') {
+            const cap = el._getInsertedCapsule();
+            return cap ? cap.el : null;
+        }
+        return null;
+    }
+
+    function notifyRecyclerChanged(containerEl) {
+        if (!containerEl) return;
+        const slot = containerEl.closest('[data-zone$="-slot"]');
+        if (!slot) return;
+        const modId = slot.dataset.zone.replace(/-slot$/, '');
+        const modEl = document.getElementById(modId);
+        if (modEl && typeof modEl._onInsertedCapsuleChanged === 'function') {
+            modEl._onInsertedCapsuleChanged();
+        }
+    }
 
     function getPourRateForPair(srcEl, dstEl) {
         const srcSt = getContainerState(srcEl);
@@ -1503,9 +2306,8 @@ window.LootModule = (() => {
         closePourMenu();
     }
 
-    function selectSourceContainer(el) {
-        const st = getContainerState(el);
-        if (!st || st.ml <= 0 || !st.liquidType) {
+    function selectSourceEntity(el) {
+        if (!el) {
             clearSelectedSource();
             return false;
         }
@@ -1513,6 +2315,16 @@ window.LootModule = (() => {
             clearSelectedSource();
             return true;
         }
+        if (el.dataset.isContainer === '1') {
+            if (!getContainerState(el)) {
+                clearSelectedSource();
+                return false;
+            }
+        } else if (!isFluidModule(el)) {
+            clearSelectedSource();
+            return false;
+        }
+
         clearSelectedSource();
         selectedSourceEl = el;
         el.style.outline = '2px solid #ffb44c';
@@ -1523,34 +2335,13 @@ window.LootModule = (() => {
         return true;
     }
 
-    function openPourChoiceMenu(srcEl, dstEl) {
-        const src = getContainerState(srcEl);
-        const dst = getContainerState(dstEl);
-        if (!src || !dst || src.ml <= 0 || !src.liquidType) {
-            clearSelectedSource();
-            return;
-        }
-        if (dst.ml > 0 && dst.liquidType && dst.liquidType !== src.liquidType) {
-            if (window.BoothModules && typeof window.BoothModules.playTone === 'function') {
-                window.BoothModules.playTone('err');
-            }
-            return;
-        }
-        const maxPossible = Math.min(src.ml, dst.maxMl - dst.ml);
-        if (maxPossible <= 0) {
-            if (window.BoothModules && typeof window.BoothModules.playTone === 'function') {
-                window.BoothModules.playTone('err');
-            }
-            return;
-        }
-
+    function renderAmountButtonsMenu(anchorEl, titleText, maxPossible, onExecute) {
         const menu = ensurePourMenu();
         menu.innerHTML = '';
 
-        const liqInfo = LIQUIDS[src.liquidType];
         const header = document.createElement('div');
-        header.style.cssText = 'color:#ffb44c;font-size:12px;border-bottom:1px solid #596269;padding-bottom:4px;display:flex;justify-content:space-between;align-items:center;';
-        header.innerHTML = `<span>ПЕРЕЛИТЬ (${liqInfo ? liqInfo.name : ''})</span>`;
+        header.style.cssText = 'color:#ffb44c;font-size:12px;border-bottom:1px solid #596269;padding-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:8px;';
+        header.innerHTML = `<span>${titleText}</span>`;
 
         const closeBtn = document.createElement('button');
         closeBtn.textContent = '✕';
@@ -1565,7 +2356,7 @@ window.LootModule = (() => {
         const btnGrid = document.createElement('div');
         btnGrid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;';
 
-        const presets = [1, 5, 10, 25, 50, 100];
+        const presets = new Array(1, 5, 10, 25, 50, 100);
         presets.forEach(val => {
             if (val < maxPossible) {
                 const b = document.createElement('button');
@@ -1573,7 +2364,7 @@ window.LootModule = (() => {
                 b.style.cssText = 'padding:5px 4px;background:#362217;border:1px solid #c9923e;border-radius:3px;color:#ffd591;font:bold 11.5px "Chakra Petch",sans-serif;cursor:pointer;';
                 b.addEventListener('click', ev => {
                     ev.stopPropagation();
-                    const moved = transferExactMl(srcEl, dstEl, val);
+                    const moved = onExecute(val);
                     if (moved > 0 && window.BoothModules && typeof window.BoothModules.playTone === 'function') {
                         window.BoothModules.playTone('drop');
                     }
@@ -1584,11 +2375,11 @@ window.LootModule = (() => {
         });
 
         const allBtn = document.createElement('button');
-        allBtn.textContent = `Всё (${maxPossible})`;
+        allBtn.textContent = `Всё (${maxPossible} мл)`;
         allBtn.style.cssText = 'grid-column:1 / -1;padding:5px 6px;background:#286b24;border:1px solid #c9923e;border-radius:3px;color:#e4ffe3;font:bold 11.5px "Chakra Petch",sans-serif;cursor:pointer;';
         allBtn.addEventListener('click', ev => {
             ev.stopPropagation();
-            const moved = transferExactMl(srcEl, dstEl, maxPossible);
+            const moved = onExecute(maxPossible);
             if (moved > 0 && window.BoothModules && typeof window.BoothModules.playTone === 'function') {
                 window.BoothModules.playTone('drop');
             }
@@ -1598,12 +2389,80 @@ window.LootModule = (() => {
         menu.appendChild(btnGrid);
 
         menu.style.display = 'flex';
-        const r = dstEl.getBoundingClientRect();
-        const mw = menu.offsetWidth || 175;
+        const r = anchorEl.getBoundingClientRect();
+        const mw = menu.offsetWidth || 180;
         const mh = menu.offsetHeight || 110;
         const x = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right + 8));
         const y = Math.max(8, Math.min(window.innerHeight - mh - 8, r.top));
         menu.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    }
+
+    function openPourChoiceMenu(srcEl, dstEl) {
+        const playErr = () => {
+            if (window.BoothModules && typeof window.BoothModules.playTone === 'function') {
+                window.BoothModules.playTone('err');
+            }
+        };
+
+        if (srcEl.dataset.moduleDefId === 'mod-faucet-1' || dstEl.dataset.moduleDefId === 'mod-faucet-1') {
+            const containerEl = srcEl.dataset.isContainer === '1' ? srcEl : dstEl;
+            const st = getContainerState(containerEl);
+            if (!st || (st.ml > 0 && st.liquidType && st.liquidType !== 'water')) {
+                playErr();
+                clearSelectedSource();
+                return;
+            }
+            const free = st.maxMl - st.ml;
+            if (free <= 0) {
+                playErr();
+                clearSelectedSource();
+                return;
+            }
+            renderAmountButtonsMenu(dstEl, 'НАБРАТЬ ВОДУ', free, amount => fillContainerWithLiquid(containerEl, 'water', amount));
+            return;
+        }
+
+        if (srcEl.dataset.moduleDefId === 'mod-drain-1' || dstEl.dataset.moduleDefId === 'mod-drain-1') {
+            const containerEl = srcEl.dataset.isContainer === '1' ? srcEl : dstEl;
+            const st = getContainerState(containerEl);
+            if (!st || st.ml <= 0 || !st.liquidType) {
+                playErr();
+                clearSelectedSource();
+                return;
+            }
+            const liqInfo = LIQUIDS[st.liquidType];
+            renderAmountButtonsMenu(dstEl, `СЛИТЬ (${liqInfo ? liqInfo.name : 'жидкость'})`, st.ml, amount => drainContainerLiquid(containerEl, amount));
+            return;
+        }
+
+        const realSrc = resolveRecyclerCapsule(srcEl) || srcEl;
+        const realDst = resolveRecyclerCapsule(dstEl) || dstEl;
+        if ((srcEl.dataset.moduleDefId === 'mod-recycler-1' && realSrc === srcEl) ||
+            (dstEl.dataset.moduleDefId === 'mod-recycler-1' && realDst === dstEl)) {
+            playErr();
+            clearSelectedSource();
+            return;
+        }
+
+        const src = getContainerState(realSrc);
+        const dst = getContainerState(realDst);
+        if (!src || !dst || src.ml <= 0 || !src.liquidType) {
+            playErr();
+            clearSelectedSource();
+            return;
+        }
+        if (dst.ml > 0 && dst.liquidType && dst.liquidType !== src.liquidType) {
+            playErr();
+            return;
+        }
+        const maxPossible = Math.min(src.ml, dst.maxMl - dst.ml);
+        if (maxPossible <= 0) {
+            playErr();
+            return;
+        }
+
+        const liqInfo = LIQUIDS[src.liquidType];
+        renderAmountButtonsMenu(dstEl, `ПЕРЕЛИТЬ (${liqInfo ? liqInfo.name : ''})`, maxPossible, amount => transferExactMl(realSrc, realDst, amount));
     }
 
     function findTargetContainerUnderPointer(grabbedEl) {
@@ -1659,6 +2518,69 @@ window.LootModule = (() => {
             }
 
             updateHeldBadge(grabbed);
+
+            // Проверяем наведение тары в руке на Переработчик (работает как Кран: наливает ИЗ внутренней тары В тару в руке)
+            const gr = grabbed.getBoundingClientRect();
+            const px = gr.left + gr.width / 2;
+            const py = gr.top + gr.height / 2;
+            let hoveredRecyclerCap = null;
+            document.querySelectorAll('.booth-module[data-module-def-id="mod-recycler-1"]').forEach(rec => {
+                if (hoveredRecyclerCap || !rec.isConnected || typeof rec._getInsertedCapsule !== 'function') return;
+                const rr = rec.getBoundingClientRect();
+                if (px >= rr.left && px <= rr.right && py >= rr.top && py <= rr.bottom) {
+                    const cap = rec._getInsertedCapsule();
+                    if (cap && cap.el && cap.el !== grabbed) hoveredRecyclerCap = { recEl: rec, capEl: cap.el };
+                }
+            });
+
+            if (hoveredRecyclerCap) {
+                const { recEl, capEl } = hoveredRecyclerCap;
+                if (hoverTargetEl !== capEl) {
+                    hoverTargetEl = capEl;
+                    hoverStartTs = now;
+                    pourAccumulator = 0;
+                }
+                const recSt = getContainerState(capEl);
+                const handSt = getContainerState(grabbed);
+                const recRect = recEl.getBoundingClientRect();
+
+                if (!recSt || recSt.ml <= 0 || !recSt.liquidType) {
+                    showPourHud(recRect, 'Бак переработчика пуст', 'Внутри нет жидкости для набора', '#ff9d2e');
+                    activePourLoopId = requestAnimationFrame(tick);
+                    return;
+                }
+                if (handSt.ml > 0 && handSt.liquidType && handSt.liquidType !== recSt.liquidType) {
+                    showPourHud(recRect, 'Нельзя смешивать', 'В вашей таре другая жидкость', '#ff3b30');
+                    activePourLoopId = requestAnimationFrame(tick);
+                    return;
+                }
+                if (handSt.ml >= handSt.maxMl) {
+                    showPourHud(recRect, 'Ваша тара полна', `${handSt.ml} / ${handSt.maxMl} мл`, '#ff9d2e');
+                    activePourLoopId = requestAnimationFrame(tick);
+                    return;
+                }
+
+                const elapsed = now - hoverStartTs;
+                const liqInfo = LIQUIDS[recSt.liquidType];
+                if (elapsed < HOVER_DELAY_MS) {
+                    const leftSec = ((HOVER_DELAY_MS - elapsed) / 1000).toFixed(1);
+                    showPourHud(recRect, `Набор (${leftSec} с)...`, `${liqInfo ? liqInfo.name : 'Жидкость'}: ${handSt.ml} / ${handSt.maxMl} мл`, '#ff9d2e');
+                    activePourLoopId = requestAnimationFrame(tick);
+                    return;
+                }
+
+                const rate = getPourRateForPair(capEl, grabbed);
+                pourAccumulator += rate * dt;
+                const wholeMl = Math.floor(pourAccumulator);
+                if (wholeMl >= 1) {
+                    const moved = transferExactMl(capEl, grabbed, wholeMl);
+                    pourAccumulator -= wholeMl;
+                    if (moved > 0) updateHeldBadge(grabbed);
+                }
+                showPourHud(recRect, `Набор: ${liqInfo ? liqInfo.name : ''}`, `Внутри: ${recSt.ml} мл ➔ В руке: ${handSt.ml} / ${handSt.maxMl} мл`, '#4af626');
+                activePourLoopId = requestAnimationFrame(tick);
+                return;
+            }
 
             const target = findTargetContainerUnderPointer(grabbed);
             if (!target) {
@@ -1742,47 +2664,62 @@ window.LootModule = (() => {
         document.addEventListener('mousedown', e => {
             if (e.button !== 0) return;
             if (e.target.closest('#loot-pour-menu')) return;
+            if (document.body.classList.contains('module-edit-mode')) return;
 
             const prop = e.target.closest('.stage-prop');
+            const mod = e.target.closest('.booth-module');
+            const clickedContainer = prop && prop.dataset.isContainer === '1' ? prop : null;
+            const clickedFluidMod = mod && isFluidModule(mod) ? mod : null;
+            const interactiveEl = clickedContainer || clickedFluidMod;
 
             if (selectedSourceEl) {
                 if (!selectedSourceEl.isConnected) {
                     clearSelectedSource();
-                } else if (prop && prop !== selectedSourceEl && prop.dataset.isContainer === '1') {
-                    e.stopImmediatePropagation();
-                    e.preventDefault();
-                    openPourChoiceMenu(selectedSourceEl, prop);
-                    return;
-                } else if (prop !== selectedSourceEl) {
+                } else if (interactiveEl && interactiveEl !== selectedSourceEl) {
+                    const srcIsCont = selectedSourceEl.dataset.isContainer === '1';
+                    const dstIsCont = !!clickedContainer;
+                    const srcIsMod = isFluidModule(selectedSourceEl);
+                    const dstIsMod = !!clickedFluidMod;
+
+                    if ((srcIsCont && (dstIsCont || dstIsMod)) || (srcIsMod && dstIsCont)) {
+                        e.stopImmediatePropagation();
+                        e.preventDefault();
+                        openPourChoiceMenu(selectedSourceEl, interactiveEl);
+                        return;
+                    }
+                    clearSelectedSource();
+                } else if (interactiveEl !== selectedSourceEl) {
                     clearSelectedSource();
                 }
             }
 
-            if (!prop || prop.dataset.isContainer !== '1') {
+            if (!interactiveEl) {
                 lastClickEl = null;
                 lastClickTs = 0;
                 return;
             }
 
             const now = performance.now();
-            if (lastClickEl === prop && (now - lastClickTs) <= DBLCLICK_WINDOW_MS) {
+            if (lastClickEl === interactiveEl && (now - lastClickTs) <= DBLCLICK_WINDOW_MS) {
                 lastClickEl = null;
                 lastClickTs = 0;
                 e.stopImmediatePropagation();
                 e.preventDefault();
-                selectSourceContainer(prop);
+                selectSourceEntity(interactiveEl);
                 return;
             }
 
-            lastClickEl = prop;
+            lastClickEl = interactiveEl;
             lastClickTs = now;
-            setTimeout(() => {
-                const grabbed = document.querySelector('.stage-prop.grabbed');
-                if (grabbed && grabbed.dataset.isContainer === '1') {
-                    clearSelectedSource();
-                    startHeldPourLoop();
-                }
-            }, 0);
+            if (clickedContainer) {
+                setTimeout(() => {
+                    const grabbed = document.querySelector('.stage-prop.grabbed');
+                    if (grabbed && grabbed.dataset.isContainer === '1') {
+                        clearSelectedSource();
+                        startHeldPourLoop();
+                    }
+                }, 0);
+            }
         }, true);
 
         document.addEventListener('touchstart', e => {
@@ -1879,7 +2816,6 @@ window.LootModule = (() => {
                     setItemPriceModifier(el, 15);
                 }
                 return el;
-
             };
         }
 
@@ -1897,6 +2833,10 @@ window.LootModule = (() => {
         liquids: LIQUIDS,
         capsuleSizes: CAPSULE_SIZES,
         items: LOOT_ITEMS,
+        materialStats: MATERIAL_STATS,
+        itemStats: ITEM_COMBAT_STATS,
+        chipShopPrices: CHIP_SHOP_PRICES,
+        materialStats: MATERIAL_STATS,
         registerAllLoot,
         createLootElement,
         initContainerState,
@@ -1913,5 +2853,4 @@ window.LootModule = (() => {
         setItemPriceModifier,
         refreshElementTooltip
     };
-
 })();
